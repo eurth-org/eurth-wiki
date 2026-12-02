@@ -45,6 +45,7 @@ The first build. Not launched: the door opens on 23 December 2026.
 - **Safe wikitext:** whatever is typed or arrives in a link stays inside its own parameter: loose pipes, unpaired braces and brackets, and unclosed comments and tags are disarmed.
 - **Pages:** Creator, Examples (four invented nations), Guide (the tutorial, rewritten for the web) and Glossary, on the shared shell from @eurth/style.
 - **Easter egg:** a population of zero adds the infobox line "Status: very quiet."
+- **About, in Wiki's own words** (added 2 December 2026, on @eurth/style 1.15): the About window on every page says what Wiki does in two paragraphs of its own, `about` in `eurth.config.mjs`, where the search description stood in before. Wiki listens for no keys of its own, so it lists no shortcuts.
 - **Checked on IIWiki:** the whole page, sandbox output, of all four examples, pasted into a sandbox on 15 November 2026: each renders fine. That covers 43 infobox parameters, numbers written with commas ("512,000"), flag and arms named as `.png` and as `.svg`, and a nearly empty infobox (Hesperwick). Teland's live-page output, tried with "Show preview": fine as well, so the footer keeps Sandbox 7's `{{Template:Eurth topics}}` and not the brief's `{{Eurth}}`.
 
 ## Not planned
