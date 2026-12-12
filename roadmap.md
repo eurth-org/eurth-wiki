@@ -24,6 +24,7 @@ Waiting on others:
 
 ## Next
 
+- **The launch holds its own door (5 December 2026).** GitHub starts scheduled runs hours late, so `launch.yml` is now scheduled every half hour from noon on 21 December to noon on 23 December, and the suite's doorkeeper (`@eurth/style` 1.16.0) lets the first run that arrives hold the door and open it at 00:00 on the minute. Nothing to do by hand on the night. Still to do once: a rehearsal, `gh workflow run launch.yml -f rehearsal=+4`, which walks the whole path with a pretend door and deploys nothing.
 - **Examples with their pictures:** an example opened from the Examples page comes without its flag and arms, because a link holds text only. Offer the example profiles as files to load, once the hub is live.
 - **Languages as links:** official languages go out as plain text. Sandbox 7 doesn't say whether to link them.
 - **More than two leaders and events:** the form has two of each, as Sandbox 7 does; the template takes more.
