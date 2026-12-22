@@ -1,7 +1,7 @@
 {
   "name": "eurth-wiki",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Wiki (wiki.eurth.org): turns a nation's details into a ready-to-paste IIWiki country page and infobox. One of Eurth's free worldbuilding tools.",
   "engines": {

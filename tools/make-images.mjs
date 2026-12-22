@@ -2,6 +2,7 @@
 // the home-screen icons and the sharing image. Run it after changing the logo or the sharing
 // image, and commit what it writes to public/:  npm run images
 import { makeImages, sharingImage } from '@eurth/style/images';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import { site } from '../eurth.config.mjs';
 
@@ -10,7 +11,9 @@ const vite = await createServer({ server: { middlewareMode: true }, appType: 'cu
 try {
   const { infoboxArt } = await vite.ssrLoadModule('/src/wiki/art.ts');
   const { teland } = await vite.ssrLoadModule('/src/wiki/teland.ts');
-  const made = await makeImages({ sharing: [{ file: 'og.png', html: sharingImage({ site, art: infoboxArt(teland) }) }] });
+  // Wiki's own mark is its favicon, its home-screen icon and the mark on its sharing image.
+  const mark = readFileSync(new URL('../src/assets/mark.svg', import.meta.url), 'utf8');
+  const made = await makeImages({ logo: mark, sharing: [{ file: 'og.png', html: sharingImage({ site, mark, art: infoboxArt(teland) }) }] });
   console.log(`Made ${made.map((file) => `public/${file}`).join(', ')}`);
 } finally {
   await vite.close();

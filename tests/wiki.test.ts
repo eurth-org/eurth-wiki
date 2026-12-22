@@ -3,12 +3,15 @@ import calderwynFile from '@eurth/profile/examples/calderwyn.eurth.json';
 import { decodeState, encodeState } from '@eurth/style';
 import { readFileSync } from 'node:fs';
 import { describe as group, expect, it } from 'vitest';
+import { infoboxArt, pictureOf, wikitextArt } from '../src/wiki/art';
 import { examples, teland } from '../src/wiki/examples';
 import { FIELDS, GROUPS, fieldsOf } from '../src/wiki/fields';
 import { autos, describe, entries, fileName, infoboxWikitext, plain, preview, tidyFile, wikiLink, wikiValue } from '../src/wiki/infobox';
+import { markdown } from '../src/wiki/markdown';
 import { clean, compact, defaults, formatMoney, formatNumber, isEmpty, parseNumber, roundly } from '../src/wiki/model';
 import { GALLERY, OPENING, SECTIONS, footer, imageLink, lead, leaders, linkOnce, pageSkeleton } from '../src/wiki/page';
 import { designLink, fromLink, fromProfile, pictures, splitTitle, toProfile } from '../src/wiki/profile';
+import { random } from '../src/wiki/random';
 import { PLACEHOLDER, steps } from '../src/wiki/setup';
 
 const SITE = 'https://wiki.eurth.org';
@@ -626,5 +629,113 @@ group('every example', () => {
       const saved = toProfile(example.profile ?? null, example.country, SITE);
       expect(saved && validateProfile(saved).ok).toBe(true);
     }
+  });
+});
+
+/** A random number generator that gives the same numbers every time: mulberry32. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+group('a random country', () => {
+  const rolls = Array.from({ length: 200 }, (_, seed) => random(seeded(seed)));
+
+  it('is the same for the same roll of the dice, and differs between rolls', () => {
+    expect(random(seeded(7))).toEqual(random(seeded(7)));
+    expect(new Set(rolls.map((c) => c.common_name)).size).toBeGreaterThan(100);
+  });
+
+  it('survives the checks a link gets, unchanged: every value fits its field', () => {
+    for (const country of rolls) expect(clean(country)).toEqual(country);
+  });
+
+  it('has a name, a capital, a government and numbers the infobox can read', () => {
+    for (const country of rolls) {
+      expect(country.common_name).toMatch(/^[A-Z][a-z]+$/);
+      expect(country.conventional_long_name).toContain(country.common_name!);
+      expect(country.capital).toMatch(/^[A-Z][a-z]+$/);
+      expect(country.government_type).not.toBe('');
+      for (const param of ['area_km2', 'population_estimate', 'GDP_nominal', 'percent_water']) expect(parseNumber(country[param]!), param).toBeGreaterThan(0);
+      expect(country.currency_code).toMatch(/^[A-Z]{3}$/);
+      expect(country.cctld).toMatch(/^\.[a-z]{2}$/);
+      expect(['left', 'right']).toContain(country.drives_on);
+    }
+  });
+
+  it('makes wikitext a wiki can read, with something in every section but the footnotes', () => {
+    for (const country of rolls.slice(0, 40)) {
+      const text = pageSkeleton(country, { target: 'live' });
+      expect(text.split('{{').length).toBe(text.split('}}').length);
+      expect(text.split('[[').length).toBe(text.split(']]').length);
+      expect(text).not.toMatch(/undefined|null|NaN|\[object/);
+      for (const g of GROUPS) expect(fieldsOf(g.id).some((f) => country[f.param]), g.id).toBe(g.id !== 'footnotes');
+      expect(describe(country)).toMatch(/\.$/);
+    }
+  });
+
+  it('never rolls outside its lists, even at the very end of the dice', () => {
+    expect(() => random(() => 0)).not.toThrow();
+    expect(() => random(() => 0.9999999999)).not.toThrow();
+    expect(random(() => 0.9999999999).common_name).not.toBe('');
+  });
+});
+
+group('the country as Markdown', () => {
+  const link = 'https://wiki.eurth.org/?d=abc';
+
+  it('has the name, the sentences, the infobox as a table and the link back', () => {
+    const text = markdown(teland, link);
+    expect(text).toMatch(/^# Republic of Teland\n\n/);
+    expect(text).toContain('| Capital and largest city | Selunna |');
+    expect(text).toContain('| --- | --- |');
+    expect(text.trimEnd().endsWith(`[Open Teland in Wiki](${link})`)).toBe(true);
+  });
+
+  it('writes what was typed literally, so none of it turns into markup', () => {
+    const text = markdown(clean({ common_name: 'A*B_C', capital: '[x](http://evil.example)|y' }), link);
+    // The infobox has already turned the underscore into a space and the link into its words.
+    expect(text).toContain('# A\\*B C');
+    expect(text).not.toContain('[x](http://evil.example)');
+    for (const row of text.split('\n').filter((l) => l.startsWith('| '))) expect(row.split(/(?<!\\)\|/).length).toBe(4);
+  });
+
+  it('still says something for an empty form', () => {
+    const text = markdown(defaults, link);
+    expect(text).toContain('# A country page');
+    expect(text).toContain('[Open this country in Wiki]');
+    expect(text).not.toContain('| --- |');
+  });
+});
+
+group('the pictures', () => {
+  it('draws wikitext line by line, cut to its width and safe inside SVG', () => {
+    const svg = wikitextArt('{{Infobox country\n| capital = [[Selunna]] & <b>"more"</b> and then a very long tail of words\n}}', 30);
+    expect(svg.match(/<text /g)?.length).toBe(3);
+    expect(svg).toContain('&amp; &lt;b&gt;');
+    expect(svg).toContain('…');
+    expect(svg).not.toMatch(/<b>|undefined/);
+  });
+
+  it('flies a profile’s own flag in its infobox, and only as an image', () => {
+    const flag = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pictures(calderwyn).flag)}`;
+    const svg = infoboxArt(fromProfile(calderwyn, SITE).country, 4, flag);
+    expect(svg).toContain('<image x="118" y="64" width="180" height="120"');
+    expect(svg).not.toContain('<circle');
+    // Anything that isn't an SVG picture's address is not drawn at all.
+    expect(infoboxArt(teland, 4, 'javascript:alert(1)')).not.toContain('<image');
+    expect(infoboxArt(teland, 4, 'https://example.org/flag.svg')).not.toContain('<image');
+  });
+
+  it('hands a picture to a page with its size and its description', () => {
+    const art = pictureOf(infoboxArt(teland, 4), 'The infobox of Teland.');
+    expect(art.src.startsWith('data:image/svg+xml;charset=utf-8,')).toBe(true);
+    expect(art).toMatchObject({ alt: 'The infobox of Teland.', width: 416, height: 410 });
   });
 });

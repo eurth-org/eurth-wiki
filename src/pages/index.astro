@@ -1,12 +1,14 @@
 ---
-// The creator, and under it what search engines and newcomers both want: what it is, how to use
-// it, and answers to the usual questions (also given to search engines as structured data).
-import { faqPage, webApplication } from '@eurth/style/build';
-import Page from '@eurth/style/components/Page.astro';
+// The start page: MakerPage lays it out (the opening words, the creator, how it works, the
+// usual questions) and writes the structured data for search engines. This file gives the words.
+import { faBookOpen } from '@fortawesome/free-solid-svg-icons';
+import MakerPage from '@eurth/style/components/MakerPage.astro';
+import ThanksItem from '@eurth/style/components/ThanksItem.astro';
 import { site } from '../../eurth.config.mjs';
+import mark from '../assets/mark.svg?raw';
 import Creator from '../ui/Creator.svelte';
-import { teland } from '../wiki/teland';
 import { compact } from '../wiki/model';
+import { teland } from '../wiki/teland';
 
 const faq = [
   { q: 'Is Wiki free?', a: 'Yes. There is no account, no watermark and no paid tier. It is made by the Eurth worldbuilding community for anyone who needs it.' },
@@ -28,59 +30,40 @@ const faq = [
   },
   {
     q: 'Do I have to fill in every field?',
-    a: 'No. The form has every line of the infobox, more than a hundred, but an empty one draws no row. Names, a capital and a few numbers already make a respectable infobox. The rarer fields sit under "More fields".',
+    a: 'No. The form has every line of the infobox, more than a hundred, in eight numbered sections, but an empty one draws no row. Names, a capital and a few numbers already make a respectable infobox. The rarer fields wait behind a button in each section.',
   },
   { q: 'Does it work offline, and on a phone?', a: 'Yes to both. After the first visit the site keeps a copy of itself on your device and opens without a connection.' },
 ];
 ---
 
-<Page
+<MakerPage
   site={site}
-  jsonld={[webApplication(site, { featureList: ['Country infobox as wikitext', 'Live preview of the infobox', 'Page skeleton with prompts', 'Sandbox and live-page outputs', 'Flag shortcut and category snippets', 'Fills in from a nation profile file', 'Flag and arms named for the wiki'] }), faqPage(faq)]}
+  kicker="Wiki country page creator, by Eurth"
+  heading="Your country, wiki-ready"
+  lead="Fill in what you know about your nation and copy a finished infobox and page skeleton for IIWiki. Free, in your browser, no account needed."
+  features={['Country infobox as wikitext', 'Live preview of the infobox', 'Page skeleton with prompts', 'Sandbox and live-page outputs', 'Random countries to start from', 'Markdown for the forum', 'Fills in from a nation profile file', 'Flag and arms named for the wiki']}
+  faq={faq}
 >
-  <div class="eu-stack">
-    <header class="eu-stack intro">
-      <p class="eu-kicker">Wiki country page creator, by Eurth</p>
-      <h1>Your country, wiki-ready</h1>
-      <p class="eu-lead">Fill in what you know about your nation and copy a finished infobox and page skeleton for IIWiki. Free, in your browser, no account needed.</p>
-    </header>
+  <!-- Wiki's own mark in front of its name: a wiki page whose infobox carries the Eurth yurt. -->
+  <Fragment slot="mark" set:html={mark} />
 
-    <!-- client:load draws the creator as real HTML first, then wakes it up. -->
-    <Creator client:load siteName={site.name} siteUrl={site.url} sample={compact(teland)} />
+  <!-- client:load draws the creator as real HTML first, then wakes it up. -->
+  <Creator client:load siteName={site.name} siteUrl={site.url} sample={compact(teland)} />
 
-    <section class="eu-prose">
-      <h2>How it works</h2>
-      <ol>
-        <li>Load your nation's profile file if you have one, or start typing. The preview builds itself as you go.</li>
-        <li>Choose whether the page is for your sandbox or for the live wiki.</li>
-        <li>Copy the infobox, or the whole page skeleton with a prompt under every heading, and paste it into the wiki's editor.</li>
-        <li>Upload your flag and arms to the wiki under the names the infobox asks for.</li>
-        <li>Finish the setup: the flag shortcut, the category and the lists, each with its wikitext ready to copy.</li>
-      </ol>
-      <p>
-        New to wiki pages? The <a href="/guide/">guide</a> walks through a country page from sandbox to live, the <a href="/glossary/">glossary</a> has the words, and
-        the <a href="/examples/">examples</a> show finished infoboxes to start from.
-      </p>
+  <Fragment slot="how">
+    <ol>
+      <li>Start typing in section 1, press Random, or load your nation's profile file under Save &amp; share. The preview builds itself as you go.</li>
+      <li>Work through the numbered sections you care about. The bar above the form jumps to any of them, and each opens with its "Show fields" button.</li>
+      <li>In section 9, choose whether the page is for your sandbox or for the live wiki.</li>
+      <li>Copy the infobox, or the whole page with a prompt under every heading, and paste it into the wiki's editor.</li>
+      <li>Upload your flag and arms to the wiki under the names the infobox asks for.</li>
+    </ol>
+    <p>
+      New to wiki pages? The <a href="/guide/">guide</a> walks through a country page from sandbox to live, the <a href="/glossary/">glossary</a> has the words, and
+      the <a href="/examples/">examples</a> show finished infoboxes to start from.
+    </p>
+  </Fragment>
 
-      <h2>Questions</h2>
-      <dl>
-        {
-          faq.map((item) => (
-            <>
-              <dt>{item.q}</dt>
-              <dd>{item.a}</dd>
-            </>
-          ))
-        }
-      </dl>
-    </section>
-  </div>
-
-  <Fragment slot="inspirations">Wiki follows the "Eurth country setup" tutorial on IIWiki and the Infobox country template that wikis share.</Fragment>
-</Page>
-
-<style>
-  .intro {
-    gap: var(--space-2);
-  }
-</style>
+  <!-- Wiki's own line of the footer's "With thanks": whose work it stands on. -->
+  <ThanksItem slot="thanks" icon={faBookOpen}>Wiki follows the "Eurth country setup" tutorial on IIWiki and the Infobox country template that wikis share.</ThanksItem>
+</MakerPage>

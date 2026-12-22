@@ -16,7 +16,7 @@ export const site = defineSite({
   // What Wiki does, for the About window on every page. It has no keyboard shortcuts of its own, so no "keys".
   about: [
     'Fill in what you know about your nation and Wiki writes the wikitext for IIWiki: the country infobox and a page skeleton with a prompt under every heading. A preview builds the infobox row by row as you type, the way the wiki will draw it.',
-    "Start with the name, show an example, or load your nation's profile file and let it fill in what it knows. A sandbox draft leaves out the navboxes and the category; the live page puts them back. Everything follows Eurth's country setup tutorial, including the steps after the page: flag, category and lists.",
+    "Start with the name, press Random, show an example, or load your nation's profile file and let it fill in what it knows. The form comes in numbered sections, with a bar that jumps between them. A sandbox draft leaves out the navboxes and the category; the live page puts them back. Everything follows Eurth's country setup tutorial.",
   ],
   pages: [
     { href: '/', label: 'Creator' },
@@ -25,5 +25,5 @@ export const site = defineSite({
     { href: '/glossary/', label: 'Glossary' },
   ],
   repo: 'https://github.com/eurth-org/eurth-wiki',
-  ogAlt: 'Wiki, the wiki country page creator by Eurth, at wiki.eurth.org: the Eurth yurt beside a country infobox and its wikitext.',
+  ogAlt: "Wiki, the wiki country page creator by Eurth, at wiki.eurth.org: Wiki's mark, a page with an infobox that carries the Eurth yurt, beside a country infobox.",
 });

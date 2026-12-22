@@ -1,56 +1,64 @@
 ---
-// The glossary: each term has an id to link to, and the whole set is given to search engines
-// as a DefinedTermSet.
-import { definedTermSet } from '@eurth/style/build';
-import Page from '@eurth/style/components/Page.astro';
+// The glossary: GlossaryPage lays the terms out as cards, each with an id to link to, and gives
+// the whole set to search engines as a DefinedTermSet. The small pictures are drawn at build
+// time by Wiki's own code: the infobox as the creator previews it, and wikitext as it is typed.
+import type { GlossaryTerm } from '@eurth/style/build';
+import GlossaryPage from '@eurth/style/components/GlossaryPage.astro';
 import { site } from '../../eurth.config.mjs';
+import mark from '../assets/mark.svg?raw';
+import { infoboxArt, pictureOf, wikitextArt } from '../wiki/art';
+import { SECTIONS, imageLink } from '../wiki/page';
+import { teland } from '../wiki/teland';
 
-const terms = [
+const terms: GlossaryTerm[] = [
   { id: 'calling-code', term: 'Calling code', definition: 'The digits dialled to reach a country from abroad, written with a plus sign: +32.' },
-  { id: 'category', term: 'Category', definition: 'A list that a page files itself in, by a line at its very end. Readers browse categories, so drafts are kept out of them.' },
-  { id: 'common-name', term: 'Common name', definition: 'The short name people use day to day: "Teland", not "Republic of Teland". The page and the image files are named after it.' },
+  { id: 'category', term: 'Category', definition: 'A list that a page files itself in, by a line at its very end. Readers browse categories, so drafts are kept out of them.', see: ['navbox', 'sandbox'] },
+  { id: 'common-name', term: 'Common name', definition: 'The short name people use day to day: "Teland", not "Republic of Teland". The page and the image files are named after it.', see: ['official-name'] },
   { id: 'demonym', term: 'Demonym', definition: 'The word for the people of a place: Telandic for Teland, Belgian for Belgium.' },
   { id: 'gdp', term: 'GDP (nominal)', definition: 'Everything a country produces in a year, valued at current prices, usually given in US dollars. Divided by the population it is GDP per head.' },
-  { id: 'infobox', term: 'Infobox', definition: 'The panel at the top right of a wiki page that gives the key facts at a glance. A country page uses the template "Infobox country".' },
+  { id: 'infobox', term: 'Infobox', definition: 'The panel at the top right of a wiki page that gives the key facts at a glance. A country page uses the template "Infobox country".', see: ['template', 'parameter'] },
   { id: 'internet-domain', term: 'Internet domain', definition: 'The ending of a country\'s web addresses, two letters after a dot: .be for Belgium.' },
-  { id: 'lead', term: 'Lead', definition: 'The opening of an article, above the first heading. Its first sentence says what the subject is; the rest sums up the page.' },
-  { id: 'navbox', term: 'Navbox', definition: 'A box of links at the foot of a page that ties related pages together, such as every nation of Eurth. It is added with a template.' },
-  { id: 'official-name', term: 'Official name', definition: 'The full, formal name of a state, as its constitution writes it: "Republic of Teland". Wikis call it the conventional long name.' },
-  { id: 'parameter', term: 'Parameter', definition: 'One named value handed to a template, written as a line that starts with a pipe: | capital = Selunna.' },
-  { id: 'piped-link', term: 'Piped link', definition: 'A link that shows other words than the title of the page it leads to. The title comes first, then a pipe, then the words to show.' },
-  { id: 'reference', term: 'Reference', definition: 'A note that says where a fact comes from. References are collected at the foot of the page by the reflist template.' },
-  { id: 'sandbox', term: 'Sandbox', definition: 'A page under your own user name for drafts and experiments. Nothing in it counts as published.' },
-  { id: 'skeleton', term: 'Page skeleton', definition: 'A page with its headings in place and nothing under them yet. This tool adds a one-line prompt under each.' },
-  { id: 'template', term: 'Template', definition: 'A reusable piece of a wiki, called by its name in double curly brackets. The wiki swaps the call for the finished piece, such as an infobox.' },
-  { id: 'thumbnail', term: 'Thumbnail', definition: 'A picture shown small, in a frame with a caption, by the word "thumb" in its link.' },
-  { id: 'wikilink', term: 'Wikilink', definition: 'A link to another page of the same wiki, made by putting its title in double square brackets.' },
-  { id: 'wikitext', term: 'Wikitext', definition: 'The markup a wiki page is written in: plain text with a few signs for headings, links, pictures and templates.' },
+  { id: 'lead', term: 'Lead', definition: 'The opening of an article, above the first heading. Its first sentence says what the subject is; the rest sums up the page.', see: ['skeleton'] },
+  { id: 'navbox', term: 'Navbox', definition: 'A box of links at the foot of a page that ties related pages together, such as every nation of Eurth. It is added with a template.', see: ['template', 'category'] },
+  { id: 'official-name', term: 'Official name', definition: 'The full, formal name of a state, as its constitution writes it: "Republic of Teland". Wikis call it the conventional long name.', see: ['common-name'] },
+  { id: 'parameter', term: 'Parameter', definition: 'One named value handed to a template, written as a line that starts with a pipe: | capital = Selunna.', see: ['template', 'infobox'] },
+  { id: 'piped-link', term: 'Piped link', definition: 'A link that shows other words than the title of the page it leads to. The title comes first, then a pipe, then the words to show.', see: ['wikilink'] },
+  { id: 'reference', term: 'Reference', definition: 'A note that says where a fact comes from. References are collected at the foot of the page by the reflist template.', see: ['template'] },
+  { id: 'sandbox', term: 'Sandbox', definition: 'A page under your own user name for drafts and experiments. Nothing in it counts as published.', see: ['category', 'navbox'] },
+  { id: 'skeleton', term: 'Page skeleton', definition: 'A page with its headings in place and nothing under them yet. This tool adds a one-line prompt under each.', see: ['lead'] },
+  { id: 'template', term: 'Template', definition: 'A reusable piece of a wiki, called by its name in double curly brackets. The wiki swaps the call for the finished piece, such as an infobox.', see: ['parameter', 'infobox'] },
+  { id: 'thumbnail', term: 'Thumbnail', definition: 'A picture shown small, in a frame with a caption, by the word "thumb" in its link.', see: ['wikitext'] },
+  { id: 'wikilink', term: 'Wikilink', definition: 'A link to another page of the same wiki, made by putting its title in double square brackets.', see: ['piped-link'] },
+  { id: 'wikitext', term: 'Wikitext', definition: 'The markup a wiki page is written in: plain text with a few signs for headings, links, pictures and templates.', see: ['template', 'wikilink'] },
 ];
+
+const typed = (wikitext: string, shows: string) => pictureOf(wikitextArt(wikitext), `Wikitext: ${shows}`);
+const art = {
+  infobox: pictureOf(infoboxArt(teland, 4), 'The infobox of the Republic of Teland: its name, a flag, then rows for the capital, the demonym, the government and the legislature.'),
+  template: typed('{{Infobox country\n| common_name = Teland\n| capital     = [[Selunna]]\n}}', 'the infobox template, called by its name in double curly brackets, with two parameters inside.'),
+  parameter: typed('| capital = [[Selunna]]', 'a pipe, the name "capital", an equals sign and the value, a link to Selunna.'),
+  wikilink: typed('[[Selunna]]', 'Selunna in double square brackets.'),
+  'piped-link': typed('[[Selunna|the capital]]', 'the page title Selunna, a pipe, then the words to show, "the capital".'),
+  category: typed('[[Category:Teland]]', 'a category line, Category:Teland in double square brackets.'),
+  navbox: typed('{{Template:Eurth topics}}', 'the Eurth topics navbox, called as a template.'),
+  reference: typed('<ref>Census of 2026.</ref>\n\n{{reflist}}', 'a reference between ref tags, and the reflist template that collects them.'),
+  thumbnail: typed(imageLink('Selunna harbour.jpg', 'The harbour.').replace(/\|/g, '\n  |'), 'a picture link with the word thumb, a side, a width and a caption.'),
+  skeleton: typed(SECTIONS.slice(0, 2).map((section) => `== ${section.title} ==\n${section.prompt}`).join('\n\n'), `two headings, ${SECTIONS[0]?.title} and ${SECTIONS[1]?.title}, each with a prompt under it to replace.`),
+};
 ---
 
-<Page
+<GlossaryPage
   site={site}
   title="Glossary of wiki terms"
   description="The words you meet when writing a country page on a wiki, in a sentence each: infobox, template, parameter, sandbox, navbox, category and more."
-  crumbs={[{ name: 'Glossary', path: '/glossary/' }]}
-  jsonld={[definedTermSet(site, { name: 'Glossary of wiki terms', path: '/glossary/', terms })]}
+  terms={terms}
+  art={art}
+  next={{ label: 'Open the creator' }}
 >
-  <article class="eu-prose">
-    <p class="eu-kicker">Glossary</p>
-    <h1>Glossary of wiki terms</h1>
-    <p class="eu-lead">
-      The words this tool and the wiki use, in a sentence each. See the <a href="/guide/">guide</a> for how they fit together, or go straight to the
-      <a href="/">creator</a>.
-    </p>
-    <dl>
-      {
-        terms.map((t) => (
-          <>
-            <dt id={t.id}>{t.term}</dt>
-            <dd>{t.definition}</dd>
-          </>
-        ))
-      }
-    </dl>
-  </article>
-</Page>
+  <!-- Wiki's own mark in front of its name: a wiki page whose infobox carries the Eurth yurt. -->
+  <Fragment slot="mark" set:html={mark} />
+  <Fragment slot="lead">
+    The words this tool and the wiki use, in a sentence each. See the <a href="/guide/">guide</a> for how they fit together, or go straight to the
+    <a href="/">creator</a>.
+  </Fragment>
+</GlossaryPage>

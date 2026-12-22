@@ -1,102 +1,50 @@
 ---
-// Examples: finished countries, each a link into the creator. The links are made at build time
-// with the same code the creator uses, so they can never drift apart.
+// Examples: finished countries, each a tile that opens in the creator. GalleryPage lays them
+// out; this file gives the tiles. The links are made at build time with the same code the
+// creator uses, so they can never drift apart, and each picture is that country's own infobox.
+import { svgDataUrl } from '@eurth/profile';
 import { encodeState } from '@eurth/style';
-import Page from '@eurth/style/components/Page.astro';
+import type { GalleryItem } from '@eurth/style/build';
+import GalleryPage from '@eurth/style/components/GalleryPage.astro';
 import { site } from '../../eurth.config.mjs';
+import mark from '../assets/mark.svg?raw';
+import { infoboxArt, pictureOf } from '../wiki/art';
 import { examples } from '../wiki/examples';
 import { describe, preview } from '../wiki/infobox';
 import { LINK_VERSION, compact } from '../wiki/model';
+import { pictures } from '../wiki/profile';
 
-const list = examples(site.url).map((example) => {
+const items: GalleryItem[] = examples(site.url).map((example) => {
   const state = compact(example.country);
-  const rows = preview(example.country).rows;
+  const count = preview(example.country).rows.length;
   return {
-    ...example,
+    id: example.id,
+    name: example.name,
+    note: `${example.note} ${count === 0 ? 'An infobox with a title and nothing else yet.' : `${count} rows in the infobox.`}`,
     href: Object.keys(state).length ? `/?d=${encodeState(state, LINK_VERSION)}` : '/',
-    description: describe(example.country),
-    rows: rows.filter((row) => !row.sub).slice(0, 5),
-    count: rows.length,
+    // A profile's own flag flies in its infobox; Teland, typed in by hand, has the stand-in.
+    art: pictureOf(infoboxArt(example.country, 4, svgDataUrl(pictures(example.profile ?? null).flag)), `The infobox of ${example.name}. ${describe(example.country)}`),
   };
 });
 ---
 
-<Page
+<GalleryPage
   site={site}
   title="Example country pages"
   description="Four example countries to start from, from a full infobox to a bare name: open one in the creator, change what you like and copy the wikitext."
-  crumbs={[{ name: 'Examples', path: '/examples/' }]}
+  kicker="Examples"
+  path="/examples/"
+  items={items}
+  go="Open in the creator"
+  next={{ label: 'Open the creator' }}
 >
-  <div class="eu-stack">
-    <header class="eu-prose">
-      <p class="eu-kicker">Examples</p>
-      <h1>Example country pages</h1>
-      <p class="eu-lead">
-        Somewhere to start. Open one in the <a href="/">creator</a> and change what you like; the <a href="/guide/">guide</a> explains what each part of the page is for.
-      </p>
-    </header>
-    <ul class="gallery">
-      {
-        list.map((example) => (
-          <li>
-            <a class="eu-card" href={example.href}>
-              <h2>{example.name}</h2>
-              <p>{example.note}</p>
-              {example.rows.length > 0 && (
-                <dl class="eu-data">
-                  {example.rows.map((row) => (
-                    <div>
-                      <dt>{row.label}</dt>
-                      <dd>{row.shown}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-              <p class="eu-muted">{example.count === 0 ? 'An infobox with a title and nothing else yet.' : `${example.count} rows in the infobox.`} Open in the creator.</p>
-            </a>
-          </li>
-        ))
-      }
-    </ul>
-    <p class="eu-prose eu-muted">
-      Calderwyn, Vantmoor and Hesperwick are read from nation profile files, exactly as your own would be. Teland was typed in by hand. All four are invented.
-    </p>
-  </div>
-</Page>
-
-<style>
-  .gallery {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: var(--space-4);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .gallery h2 {
-    font: var(--type-subtitle);
-  }
-
-  .gallery dl {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    margin: 0;
-  }
-
-  .gallery dl div {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--space-2);
-  }
-
-  .gallery dt {
-    font-weight: 700;
-  }
-
-  .gallery dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-</style>
+  <!-- Wiki's own mark in front of its name: a wiki page whose infobox carries the Eurth yurt. -->
+  <Fragment slot="mark" set:html={mark} />
+  <Fragment slot="lead">
+    Somewhere to start. Open one in the <a href="/">creator</a> and change what you like; the <a href="/guide/">guide</a> explains what each part of the page is for.
+  </Fragment>
+  <Fragment slot="next">
+    Calderwyn, Vantmoor and Hesperwick are read from nation profile files, exactly as your own would be. Teland was typed in by hand. All four are invented. Open
+    the creator with a blank form, or press Random there for a fifth.
+  </Fragment>
+</GalleryPage>

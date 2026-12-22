@@ -1,20 +1,21 @@
 # Roadmap
 
-Wiki turns a nation's details into a ready-to-paste country page and infobox for IIWiki, at wiki.eurth.org. It is door 14 of Eurth's 2026 advent calendar and opens on 23 December 2026 at 00:00 Europe/Brussels.
+Wiki turns a nation's details into a ready-to-paste country page and infobox for IIWiki, at wiki.eurth.org. It is door 14 of Eurth's 2026 advent calendar and opened on 23 December 2026 at 00:00 Europe/Brussels.
 
 Three parts: what comes next, what each release added (newest first), and what's not planned. Points from reviews are in the [feedback log](docs/feedback-log.md).
 
 ## Where to pick up
 
-**15 November 2026.** The tool is built and follows Sandbox 7 (`docs/sandbox-7.wiki`). `npm run check`, `npm run build`, `npm test` (125 tests), `npm run axe` and `npm run smoke` all pass on @eurth/style 1.2.0 and @eurth/profile 1.0.1, which the nightly run brought in. The smoke test (the built site in real Chrome) and the component type check (`svelte-check`) are new in the handbook since 1.1.0 and are in `package.json`. It is not deployed and won't be until its door: the launch workflow does that on 22 December at 22:30 UTC.
+**23 December 2026.** Wiki is live at wiki.eurth.org: its door opened on 23 December 2026 at 00:00 in Brussels. Version 0.2.0 brings it up to the handbook of @eurth/style 1.18.0 (it was built on 1.2.0 and had not followed since): `npm run check`, `npm run build`, `npm test` (148 tests, the suite's "adopted" checks among them), `npm run axe` and `npm run smoke` all pass on @eurth/style 1.18.0 and @eurth/profile 1.1.1. Every green push to `main` now deploys to the live site, and the nightly run keeps the packages up to date.
 
-The paste test is done. On 15 November 2026 Stijn pasted the whole page of all four examples (Teland, Calderwyn, Vantmoor, Hesperwick) into a sandbox on IIWiki, and each renders fine; Teland's live-page output previews fine too, with the `{{Template:Eurth topics}}` navbox. With the handbook's checks passing, that is the brief's "done". What's left is the two open questions below and what's under "Next".
+The paste test still stands: on 15 November 2026 Stijn pasted the whole page of all four examples into a sandbox on IIWiki and each rendered fine. 0.2.0 changes how the wikitext is reached (sections, a bar, an Export card), not the wikitext itself; the tests that hold it to Sandbox 7 are untouched.
 
-On this machine Astro needs Homebrew's Node: put `/opt/homebrew/bin` first on `PATH`. To look at the built site: `npx wrangler dev --port 8823`.
+On this machine Astro needs Homebrew's Node: put `/opt/homebrew/opt/node@26/bin` first on `PATH`. To look at the built site: `npx wrangler dev --port 8823`.
 
 Waiting on others:
 
 - **Stijn, two answers** (see "Open questions").
+- **@eurth/style, a section bar.** Wiki's bar of links to the sections of its form (`src/ui/SectionNav.svelte`) is its own, because the suite has no part for one; Governmint has its own too. If the suite gets one, Wiki should use it and delete its own. Not yet asked for in eurth-org/eurth-style.
 - **@eurth/profile, new fields for the `wiki` section.** Wiki keeps five everyday details there that the schema doesn't describe yet: `callingCode`, `timeZone`, `utcOffset`, `internetDomain` and `dateFormat`, each a text of at most 80 characters. The profile keeps unknown keys, so this works today. Asked for on 16 November 2026 in [eurth-org/eurth-profile#3](https://github.com/eurth-org/eurth-profile/issues/3): a minor release there, and nothing in Wiki has to change when it lands.
 
 ## Open questions
@@ -24,22 +25,36 @@ Waiting on others:
 
 ## Next
 
-- **The launch holds its own door (5 December 2026).** GitHub starts scheduled runs hours late, so `launch.yml` is now scheduled every half hour from noon on 21 December to noon on 23 December, and the suite's doorkeeper (`@eurth/style` 1.16.0) lets the first run that arrives hold the door and open it at 00:00 on the minute. Nothing to do by hand on the night. Still to do once: a rehearsal, `gh workflow run launch.yml -f rehearsal=+4`, which walks the whole path with a pretend door and deploys nothing.
-- **Examples with their pictures:** an example opened from the Examples page comes without its flag and arms, because a link holds text only. Offer the example profiles as files to load, once the hub is live.
+- **Examples with their pictures:** an example opened from the Examples page comes without its flag and arms, because a link holds text only. Offer the example profiles as files to load.
 - **Languages as links:** official languages go out as plain text. Sandbox 7 doesn't say whether to link them.
 - **More than two leaders and events:** the form has two of each, as Sandbox 7 does; the template takes more.
-- **Lighthouse on the real address** after the door opens, and delete the launch workflow once the site is live.
+- **Search in the section bar:** Governmint's bar finds a setting by its name. With 109 fields, Wiki's could too.
+
+## 23 December 2026: 0.2.0
+
+Up to the handbook of @eurth/style 1.18.0, after Stijn's review on the day the door opened ([feedback log](docs/feedback-log.md), rows 2 to 7).
+
+- **A mark of its own:** a wiki page with an infobox whose picture is the Eurth yurt (`src/assets/mark.svg`). It stands in front of the name on every page and is the favicon, the home-screen icon and the mark on the sharing image.
+- **Numbered sections with icons:** the form's eight groups are eight cards, each under a heading with its number and an icon, and a ninth, "The page", holds what used to sit under the wikitext: sandbox or live page, the nation's own navbox, and whether to keep the empty fields.
+- **A section bar:** a row of links to the nine sections, pinned under the name line as on Governmint. It marks the section you are in, scrolls sideways on a phone, and opens a section before it jumps to it.
+- **A button that says what it does:** each section opens and closes with a button that reads "3 of 9 filled in, Show fields" (or "Hide fields") with an arrow, where a bare count stood before. The rarer fields have one too: "Show 8 more fields that few pages need". "Open every section" in the toolbar opens them all at once.
+- **Removed, "After the page":** the card with the rest of the setup (flag category, flag shortcut, country category, lists) is gone from the creator; Stijn found it too complex there. The Guide still walks through those steps, as the tutorial does.
+- **Random:** a toolbar button that invents a country (name, capital, government, leaders, dates, numbers, currency) and asks first when there is work to lose. Start again warns the same way.
+- **The preview stays in view:** it is pinned beside the form, a long infobox scrolls inside its own frame, and the row of the field you are typing in is brought into view and marked.
+- **Save & share and Export:** the two cards every Eurth tool ends with. Save & share has the link, the share dialog, Copy description, Copy Markdown and the profile's Load and Save. Export shows the result as text to read, copy or download: Markdown for the forum first, then the infobox and the whole page as wikitext, and the flag and arms under their wiki names.
+- **Written pages on the suite's layouts**, each with pictures drawn by Wiki's own code: the Guide has "On this page" and figures (the wikitext beside the infobox it draws, a three-field infobox beside a full one), the Glossary is cards with small pictures of the wikitext each term means, and the Examples are tiles showing each country's infobox with the flag from its profile.
+- **Fixed on the way:** the nightly workflow now matches the starter's (it opens an issue when new packages fail the checks), and the launch workflow is deleted, as the handbook asks once a tool is live.
 
 ## 15 November 2026: 0.1.0
 
-The first build. Not launched: the door opens on 23 December 2026.
+The first build, and the one the door opened on, on 23 December 2026.
 
 - **The creator:** a form with every field of Sandbox 7's infobox, 109 of them, under its eight headings (names, symbols, geography, demographics, politics, history, statistics, footnotes), with help text drawn from the tutorial's comments. The rarer fields sit under "More fields".
 - **The infobox as wikitext:** one parameter a line under the tutorial's headings, with what the tutorial fills in from the page's name filled in from the form (image file names, their texts for screen readers, the map's width), mottoes and anthems in inverted commas, the native name in italics, "capital" for a largest city that is the capital, and the density and GDP per head worked out. Optionally with every empty line kept, to fill in on the wiki later.
 - **A live preview** that looks like a wiki infobox, light in either theme, and builds itself row by row as fields fill in: the signature touch.
 - **The page skeleton:** the tutorial's page, with its notice, opening sentence, three paragraphs to write, seven sections with their prompts, the gallery, the two leader portraits (captioned from the form) and the references.
 - **Two outputs:** "for my sandbox" without the footer navboxes and the category, "for the live page" with them.
-- **The rest of the setup:** the flag's category line, the country-flag shortcut, the country category and the lists, each with its wikitext and the nation's name filled in.
+- **The rest of the setup:** the flag's category line, the country-flag shortcut, the country category and the lists, each with its wikitext and the nation's name filled in. (Taken out of the creator in 0.2.0; the Guide keeps the steps.)
 - **Fill from a profile:** identity, flag, arms, government, seats, stats, bank, calendar, dynasty, cities and anthem all map onto fields; Wiki writes `identity` and `wiki` and leaves every other section untouched.
 - **Exports:** Copy wikitext, Copy page skeleton, the flag and arms from the profile under their wiki names (SVG, or PNG if the file name says so), Copy description, Copy link and the share dialog.
 - **IIWiki conventions:** images only as `|250px|thumb|` on the left or right; a page linked once per section.

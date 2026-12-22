@@ -1,7 +1,10 @@
 <script lang="ts">
   /*
-   * The creator: a form on one side, and on the other the infobox as the wiki will draw it,
-   * next to the wikitext to paste. The form follows docs/sandbox-7.wiki through src/wiki/fields.ts.
+   * The creator: the form in numbered sections on one side, and on the other the infobox as
+   * the wiki will draw it. The form follows docs/sandbox-7.wiki through src/wiki/fields.ts.
+   *   - the layout is the suite's (MakerLayout, Section, SaveShareCard, ExportCard), with one
+   *     part of Wiki's own: the section bar (SectionNav.svelte), which the suite has no part
+   *     for yet;
    *   - the state lives in the link (?d=…), read safely on arrival and kept in step after;
    *   - nothing is stored: "save" is a link, the copied wikitext or the nation's profile file;
    *   - a loaded profile fills in what it knows, and its flag and arms are only ever shown
@@ -10,31 +13,85 @@
    *     (data-theme="light"), which is what makes it look like a wiki in either theme.
    * The signature touch: the preview builds itself row by row as fields fill in.
    */
-  import { faCheck, faCopy, faDownload, faRotateLeft, faWandMagicSparkles } from '@fortawesome/free-solid-svg-icons';
+  import { faMarkdown, faWikipediaW } from '@fortawesome/free-brands-svg-icons';
+  import {
+    faAnglesDown,
+    faAnglesUp,
+    faAsterisk,
+    faChartSimple,
+    faCheck,
+    faChevronDown,
+    faChevronUp,
+    faCopy,
+    faEarthEurope,
+    faEye,
+    faFileLines,
+    faFlag,
+    faLandmark,
+    faPeopleGroup,
+    faRotateLeft,
+    faScroll,
+    faSignature,
+    faWandMagicSparkles,
+    type IconDefinition,
+  } from '@fortawesome/free-solid-svg-icons';
   import { svgDataUrl, type EurthProfile } from '@eurth/profile';
   import ProfileButtons from '@eurth/profile/ProfileButtons.svelte';
-  import { copyText, download, stateFromLocation, stateLink, stateToLocation, svgToPicture, toast } from '@eurth/style';
+  import { copyText, download, fileSlug, stateFromLocation, stateLink, stateToLocation, svgToPicture, toast } from '@eurth/style';
+  import Downloads, { type DownloadItem } from '@eurth/style/components/Downloads.svelte';
+  import ExportCard from '@eurth/style/components/ExportCard.svelte';
+  import type { ExportFormat } from '@eurth/style/components/ExportPanel.svelte';
   import Icon from '@eurth/style/components/Icon.svelte';
-  import ShareButtons from '@eurth/style/components/ShareButtons.svelte';
-  import { onMount } from 'svelte';
+  import MakerLayout from '@eurth/style/components/MakerLayout.svelte';
+  import RandomButton from '@eurth/style/components/RandomButton.svelte';
+  import SaveShareCard from '@eurth/style/components/SaveShareCard.svelte';
+  import Section from '@eurth/style/components/Section.svelte';
+  import { onMount, tick } from 'svelte';
   import { GROUPS, fieldsOf, type Field, type GroupId } from '../wiki/fields';
   import { autos, describe, infoboxWikitext, nameOf, preview } from '../wiki/infobox';
+  import { markdown } from '../wiki/markdown';
   import { LINK_VERSION, clean, compact, defaults, isEmpty, parseNumber, type Country } from '../wiki/model';
   import { TARGETS, pageSkeleton, type Target } from '../wiki/page';
   import { fromProfile, pictures, toProfile } from '../wiki/profile';
-  import { steps } from '../wiki/setup';
+  import { random } from '../wiki/random';
+  import SectionNav, { type NavSection } from './SectionNav.svelte';
 
   // Passed in by the page: browser code never imports eurth.config.mjs (see the note there).
   let { siteName, siteUrl, sample }: { siteName: string; siteUrl: string; sample: Record<string, string> } = $props();
 
+  /** Each section's icon: the same one in its heading and in the section bar. */
+  const ICONS: Record<GroupId, IconDefinition> = {
+    names: faSignature,
+    symbols: faFlag,
+    geography: faEarthEurope,
+    demographics: faPeopleGroup,
+    politics: faLandmark,
+    history: faScroll,
+    statistics: faChartSimple,
+    footnotes: faAsterisk,
+  };
+  const PAGE = 'page';
+  const RESULT = 'result';
+  const sections: NavSection[] = [
+    ...GROUPS.map((group, g) => ({ id: group.id, label: group.label, icon: ICONS[group.id], step: g + 1 })),
+    { id: PAGE, label: 'The page', icon: faFileLines, step: GROUPS.length + 1 },
+    { id: RESULT, label: 'Result', icon: faEye, narrow: true },
+  ];
+
   let country = $state<Country>({ ...defaults });
   let profile = $state.raw<EurthProfile | null>(null);
   let target = $state<Target>('sandbox');
-  let view = $state<'infobox' | 'page'>('infobox');
   let blanks = $state(false);
   let navbox = $state('');
   let ready = $state(false);
   let copied = $state<string | null>(null);
+  // Which sections show their fields, and which their rarer ones. The first three start open.
+  let open = $state<Record<string, boolean>>(Object.fromEntries(GROUPS.map((group, g) => [group.id, g < 3])));
+  let moreOpen = $state<Record<string, boolean>>({});
+  let navHeight = $state(0);
+  // The field the visitor is in: its row in the preview is brought into view and marked.
+  let active = $state('');
+  let wikibox: HTMLElement | undefined = $state();
 
   const box = $derived(preview(country));
   const filledIn = $derived(autos(country));
@@ -42,7 +99,6 @@
   const page = $derived(pageSkeleton(country, { target, blanks, navbox }));
   const description = $derived(describe(country));
   const name = $derived(nameOf(country));
-  const todo = $derived(steps(country));
   const images = $derived(pictures(profile));
   const flag = $derived(svgDataUrl(images.flag));
   const arms = $derived(svgDataUrl(images.arms));
@@ -50,6 +106,38 @@
   const link = $derived(stateLink(compact(country), { version: LINK_VERSION, base: ready ? location.href : `${siteUrl}/` }));
   const saved = $derived(toProfile(profile, country, siteUrl));
   const filled = $derived(Object.fromEntries(GROUPS.map((g) => [g.id, fieldsOf(g.id).filter((f) => (country[f.param] ?? '').trim()).length])) as Record<GroupId, number>);
+  // Random and Start again only ask, or warn, when there is something to lose.
+  const changed = $derived(!isEmpty(country) || !!profile);
+  const allOpen = $derived(GROUPS.every((group) => open[group.id]));
+  const file = $derived(fileSlug(name, 'country'));
+
+  // The result as text, for the Export card: Markdown first (the forum takes it), then the wikitext.
+  const formats: ExportFormat[] = $derived([
+    { id: 'markdown', label: 'Markdown', icon: faMarkdown, extension: 'md', type: 'text/markdown', help: 'For a post on the Eurth forum: the country in a sentence or two, and the infobox as a table.', make: () => markdown(country, link) },
+    { id: 'infobox', label: 'Infobox', icon: faWikipediaW, extension: 'txt', type: 'text/plain', help: 'Wikitext for IIWiki: the infobox alone, to paste at the top of a page you already have.', make: () => infobox },
+    {
+      id: 'page',
+      label: 'Whole page',
+      icon: faWikipediaW,
+      extension: 'txt',
+      type: 'text/plain',
+      help: target === 'sandbox' ? 'Wikitext for IIWiki: infobox, opening and every heading, for your sandbox. Section 9 switches it to the live page.' : 'Wikitext for IIWiki: infobox, opening, every heading, the navboxes and the category, for the live page.',
+      make: () => page,
+    },
+  ]);
+
+  // A picture from the profile, saved under the name the infobox asks for: as it is when that
+  // name ends in .svg, drawn as a PNG otherwise.
+  async function save(svg: string, as: string) {
+    if (/\.svg$/i.test(as)) return download(svg, as, 'image/svg+xml');
+    const found = /viewBox="\s*[\d.-]+[\s,]+[\d.-]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*"/.exec(svg);
+    const ratio = found ? Number(found[2]) / Number(found[1]) : 2 / 3;
+    download(await svgToPicture(svg, { width: 1200, height: Math.max(1, Math.round(1200 * (Number.isFinite(ratio) && ratio > 0 ? ratio : 2 / 3))) }), as.replace(/\.[a-z0-9]+$/i, '.png'));
+  }
+  const pictureDownloads: DownloadItem[] = $derived([
+    ...(images.flag && box.flagFile ? [{ label: 'Flag', save: () => save(images.flag, box.flagFile) }] : []),
+    ...(images.arms && box.armsFile ? [{ label: 'Arms', save: () => save(images.arms, box.armsFile) }] : []),
+  ]);
 
   onMount(() => {
     // A link is someone else's input: decodeState never throws, and clean() checks every value.
@@ -72,10 +160,24 @@
     quiet = empty;
   });
 
+  // The row of the field being filled in stays in view. Only the preview scrolls, never the page.
+  $effect(() => {
+    void box;
+    const param = active;
+    if (!param || !wikibox) return;
+    void tick().then(() => {
+      const row = wikibox?.querySelector<HTMLElement>(`[data-row="${param}"]`);
+      if (!row || !wikibox) return;
+      const top = row.getBoundingClientRect().top - wikibox.getBoundingClientRect().top + wikibox.scrollTop;
+      if (top < wikibox.scrollTop || top + row.offsetHeight > wikibox.scrollTop + wikibox.clientHeight) wikibox.scrollTo({ top: Math.max(0, top - wikibox.clientHeight / 2) });
+    });
+  });
+
   function startAgain() {
     country = { ...defaults };
     profile = null;
     navbox = '';
+    active = '';
     toast('A blank page. The best kind and the worst kind.');
   }
 
@@ -83,6 +185,12 @@
     country = clean(sample);
     profile = null;
     toast('Meet Teland. Change anything you like.');
+  }
+
+  function roll() {
+    country = random();
+    profile = null;
+    toast(`Meet ${nameOf(country)}. Nobody has heard of it yet.`);
   }
 
   function loaded(next: EurthProfile) {
@@ -104,17 +212,13 @@
 
   const pageSaid = $derived(target === 'sandbox' ? 'Page copied, ready for your sandbox.' : 'Page copied, navbox and category included.');
 
-  // A picture from the profile, saved under the name the infobox asks for: as it is when that
-  // name ends in .svg, drawn as a PNG otherwise.
-  async function save(svg: string, file: string) {
-    if (/\.svg$/i.test(file)) return download(svg, file, 'image/svg+xml');
-    const found = /viewBox="\s*[\d.-]+[\s,]+[\d.-]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*"/.exec(svg);
-    const ratio = found ? Number(found[2]) / Number(found[1]) : 2 / 3;
-    try {
-      download(await svgToPicture(svg, { width: 1200, height: Math.max(1, Math.round(1200 * (Number.isFinite(ratio) && ratio > 0 ? ratio : 2 / 3))) }), file.replace(/\.[a-z0-9]+$/i, '.png'));
-    } catch {
-      toast("That picture couldn't be drawn. Try the SVG: end the file name in .svg.");
-    }
+  function showAll(show: boolean) {
+    for (const group of GROUPS) open[group.id] = show;
+  }
+
+  // The section bar opens a section before the page moves to it.
+  function jump(id: string) {
+    if (id in open) open[id] = true;
   }
 
   // The rows arrive one after another; the delay is capped so a full infobox still lands in under half a second.
@@ -125,7 +229,7 @@
   <label class="eu-field">
     <span class="eu-label">{f.label}</span>
     {#if f.kind === 'choice'}
-      <select class="eu-select" bind:value={country[f.param]} aria-describedby="help-{f.param}">
+      <select class="eu-select" bind:value={country[f.param]} aria-describedby="help-{f.param}" data-param={f.param}>
         {#each f.choices ?? [] as choice (choice.value)}
           <option value={choice.value}>{choice.label}</option>
         {/each}
@@ -140,239 +244,209 @@
         autocomplete="off"
         placeholder={filledIn[f.param] ?? f.placeholder}
         aria-describedby="help-{f.param}"
+        data-param={f.param}
       />
     {/if}
     <span class="eu-help" id="help-{f.param}">{f.help}</span>
   </label>
 {/snippet}
 
-<div class="creator">
-  <form class="eu-card form" onsubmit={(e) => e.preventDefault()}>
-    <h2 class="eu-visually-hidden">Your country's details</h2>
-    <div class="eu-row">
-      <ProfileButtons profile={saved} onload={loaded} onerror={(errors) => toast(errors[0]?.message ?? "That file isn't a nation profile. Pick one that ends in .eurth.json.")} />
-    </div>
-    <div class="eu-row">
-      <button type="button" class="eu-btn" data-click="tumble" onclick={showExample}><Icon icon={faWandMagicSparkles} /> Show an example</button>
-      <button type="button" class="eu-btn" data-click="spin" onclick={startAgain} disabled={isEmpty(country) && !profile}><Icon icon={faRotateLeft} /> Start again</button>
-    </div>
-    <p class="eu-help">
-      A profile file fills in what your other Eurth tools already know: names, flag, government, numbers, currency. Everything stays editable, and nothing is kept in this browser.
-    </p>
+<div class="eu-stack creator" style:--wiki-nav="{navHeight}px">
+  <SectionNav {sections} onjump={jump} bind:height={navHeight} />
 
-    {#each GROUPS as group, g (group.id)}
-      {@const more = fieldsOf(group.id).filter((f) => f.more)}
-      <details class="group" open={g < 3}>
-        <summary>
-          <span class="group-name">{group.label}</span>
-          <span class="eu-muted count">{filled[group.id]} of {fieldsOf(group.id).length} filled in</span>
-        </summary>
-        <div class="eu-stack group-body">
-          <p class="eu-help">{group.help}</p>
-          <div class="fields">
-            {#each fieldsOf(group.id).filter((f) => !f.more) as f (f.param)}
-              {@render control(f)}
-            {/each}
-          </div>
-          {#if more.length}
-            <details class="more">
-              <summary><span class="eu-label">More fields</span> <span class="eu-muted count">{more.length} that few pages need</span></summary>
+  <MakerLayout pin settingsFirst resultWidth={1} resultLabel="Your infobox">
+    {#snippet toolbar()}
+      <RandomButton onrandom={roll} guard={changed} what="country" tip="A random country, invented on the spot" />
+      <button type="button" class="eu-btn" data-click="tumble" onclick={showExample}><Icon icon={faWandMagicSparkles} /> Show an example</button>
+      <button type="button" class={['eu-btn', changed && 'eu-btn--risky']} data-click="spin" data-tip={changed ? 'Clears the whole form' : undefined} onclick={startAgain}>
+        <Icon icon={faRotateLeft} /> Start again
+      </button>
+      <button type="button" class="eu-btn" onclick={() => showAll(!allOpen)}>
+        <Icon icon={allOpen ? faAnglesUp : faAnglesDown} />
+        {allOpen ? 'Close every section' : 'Open every section'}
+      </button>
+    {/snippet}
+
+    {#snippet settings()}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <form
+        class="sections"
+        onsubmit={(e) => e.preventDefault()}
+        onfocusin={(e) => (active = (e.target as HTMLElement).dataset?.param ?? active)}
+      >
+        {#each GROUPS as group, g (group.id)}
+          {@const all = fieldsOf(group.id)}
+          {@const more = all.filter((f) => f.more)}
+          <Section id={group.id} title={group.label} icon={ICONS[group.id]} step={g + 1} help={group.help} class="wiki-section">
+            {#snippet heading()}
+              <button type="button" class="eu-btn toggle" aria-expanded={open[group.id]} aria-controls="fields-{group.id}" onclick={() => (open[group.id] = !open[group.id])}>
+                <span class="eu-data">{filled[group.id]} of {all.length} filled in</span>
+                {open[group.id] ? 'Hide fields' : 'Show fields'}
+                <Icon icon={open[group.id] ? faChevronUp : faChevronDown} />
+              </button>
+            {/snippet}
+            <div class="eu-stack" id="fields-{group.id}" hidden={!open[group.id]}>
               <div class="fields">
-                {#each more as f (f.param)}
+                {#each all.filter((f) => !f.more) as f (f.param)}
                   {@render control(f)}
                 {/each}
               </div>
-            </details>
-          {/if}
-        </div>
-      </details>
-    {/each}
-  </form>
-
-  <section class="result" aria-labelledby="preview-title">
-    <div class="eu-card preview">
-      <div class="eu-row heading">
-        <h2 id="preview-title" class="eu-kicker">Preview, as the wiki draws it</h2>
-        <span class="eu-data eu-muted">Infobox country</span>
-      </div>
-
-      <div class="wikibox" data-theme="light">
-        {#if box.title}
-          <p class="title">{box.title}</p>
-          {#each box.top.filter((item) => item.param === 'native_name') as item (item.param)}
-            <p class="top"><i>{item.shown}</i></p>
-          {/each}
-          {#if flag || arms}
-            <div class="symbols">
-              {#if flag}<img src={flag} alt="Flag of {name}" class="flag" />{/if}
-              {#if arms}<img src={arms} alt="Coat of arms of {name}" class="arms" />{/if}
+              {#if more.length}
+                <button type="button" class="eu-btn toggle-more" aria-expanded={!!moreOpen[group.id]} aria-controls="more-{group.id}" onclick={() => (moreOpen[group.id] = !moreOpen[group.id])}>
+                  <Icon icon={moreOpen[group.id] ? faChevronUp : faChevronDown} />
+                  {moreOpen[group.id] ? 'Hide' : 'Show'}
+                  {more.length} more {more.length === 1 ? 'field' : 'fields'} that few pages need
+                </button>
+                <div class="fields" id="more-{group.id}" hidden={!moreOpen[group.id]}>
+                  {#each more as f (f.param)}
+                    {@render control(f)}
+                  {/each}
+                </div>
+              {/if}
             </div>
-          {/if}
-          <p class="files">
-            {#if flag && arms}
-              Flag and arms from your profile
-            {:else}
-              To upload: {[flag ? '' : box.flagFile, arms ? '' : box.armsFile].filter(Boolean).join(', ')}
-            {/if}
-          </p>
-          {#each box.top.filter((item) => item.param !== 'native_name') as item (item.param)}
-            <p class="top"><b>{item.label}:</b> {item.shown}</p>
-          {/each}
-          {#if box.rows.length}
-            <table>
-              <tbody>
-                {#each box.rows as row, i (row.param)}
-                  <tr class:sub={row.sub} style:--delay={delay(i)}>
-                    <th scope="row">{row.label}</th>
-                    <td>{row.shown}</td>
-                  </tr>
-                {/each}
-              </tbody>
-            </table>
-          {/if}
-        {:else}
-          <p class="empty">Your infobox builds itself here, row by row, as you fill in the form. Start with the name.</p>
-        {/if}
-      </div>
-      <p class="eu-visually-hidden" aria-live="polite">{description}</p>
-    </div>
-
-    <div class="eu-card wikitext">
-      <div class="eu-row heading">
-        <h2 class="eu-kicker">Wikitext</h2>
-        <fieldset class="options across">
-          <legend class="eu-visually-hidden">What to show</legend>
-          <label class="eu-pill"><input type="radio" name="view" value="infobox" bind:group={view} /><span class="eu-check"><Icon icon={faCheck} /></span> Infobox</label>
-          <label class="eu-pill"><input type="radio" name="view" value="page" bind:group={view} /><span class="eu-check"><Icon icon={faCheck} /></span> Whole page</label>
-        </fieldset>
-      </div>
-
-      <!-- Focusable, so the keyboard can scroll it. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <pre class="eu-data eu-scroll code" tabindex="0" aria-label={view === 'infobox' ? 'The infobox as wikitext' : 'The whole page as wikitext'}>{view === 'infobox' ? infobox : page}</pre>
-
-      <fieldset class="options">
-        <legend class="eu-label">The page is</legend>
-        <div class="eu-row">
-          {#each TARGETS as t (t.id)}
-            <label class="eu-pill"><input type="radio" name="target" value={t.id} bind:group={target} /><span class="eu-check"><Icon icon={faCheck} /></span> {t.label}</label>
-          {/each}
-        </div>
-        <p class="eu-help">{TARGETS.find((t) => t.id === target)?.help}</p>
-      </fieldset>
-
-      {#if target === 'live'}
-        <label class="eu-field">
-          <span class="eu-label">Your nation's own navbox</span>
-          <input class="eu-input" bind:value={navbox} maxlength="80" autocomplete="off" placeholder={name ? `${name} topics` : 'Teland topics'} aria-describedby="help-navbox" />
-          <span class="eu-help" id="help-navbox">The name of its template, if your nation has one. Left empty, only the Eurth navbox is added.</span>
-        </label>
-      {/if}
-
-      <label class="eu-pill keep">
-        <input type="checkbox" bind:checked={blanks} /><span class="eu-check"><Icon icon={faCheck} /></span> Keep the empty fields
-      </label>
-      <p class="eu-help">With the empty fields kept, the infobox has every line of the tutorial's template, so you can fill in the rest on the wiki later.</p>
-
-      <div class="eu-row">
-        <button type="button" class="eu-btn eu-btn--primary" data-click="bounce" onclick={() => copy('infobox', infobox, 'Infobox copied. Paste it at the top of your page.')}>
-          <Icon icon={copied === 'infobox' ? faCheck : faCopy} />
-          {copied === 'infobox' ? 'Copied' : 'Copy wikitext'}
-        </button>
-        <button type="button" class="eu-btn" data-click="bounce" onclick={() => copy('page', page, pageSaid)}>
-          <Icon icon={copied === 'page' ? faCheck : faCopy} />
-          {copied === 'page' ? 'Copied' : 'Copy page skeleton'}
-        </button>
-      </div>
-
-      <div class="eu-row">
-        <button type="button" class="eu-btn" data-click="bounce" disabled={!images.flag || !box.flagFile} onclick={() => save(images.flag, box.flagFile)}>
-          <Icon icon={faDownload} /> Flag for the wiki
-        </button>
-        <button type="button" class="eu-btn" data-click="bounce" disabled={!images.arms || !box.armsFile} onclick={() => save(images.arms, box.armsFile)}>
-          <Icon icon={faDownload} /> Arms for the wiki
-        </button>
-      </div>
-      <p class="eu-help">
-        {#if images.flag || images.arms}
-          The downloads carry the names the infobox asks for{images.flag && box.flagFile ? `, such as “${box.flagFile}”` : ''}. Upload them to the wiki as they are.
-        {:else}
-          Load a profile that carries a flag or a coat of arms, and they download here under the names the infobox asks for.
-        {/if}
-      </p>
-    </div>
-
-    <details class="eu-card after">
-      <summary><span class="group-name">After the page: the rest of the setup</span> <span class="eu-muted count">{todo.length} steps</span></summary>
-      <ol class="steps">
-        {#each todo as step (step.id)}
-          <li>
-            <h3>{step.title}</h3>
-            <p>{step.text}</p>
-            {#if step.page}<p class="eu-data where">{step.page}</p>{/if}
-            {#if step.wikitext}
-              <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-              <pre class="eu-data eu-scroll code" tabindex="0" aria-label="Wikitext for: {step.title}">{step.wikitext}</pre>
-              <button type="button" class="eu-btn" data-click="bounce" onclick={() => copy(step.id, step.wikitext ?? '', 'Copied. One step nearer.')}>
-                <Icon icon={copied === step.id ? faCheck : faCopy} />
-                {copied === step.id ? 'Copied' : 'Copy'}<span class="eu-visually-hidden">: {step.title}</span>
-              </button>
-            {/if}
-          </li>
+          </Section>
         {/each}
-      </ol>
-    </details>
 
-    <ShareButtons
-      url={link}
-      title={name ? `${name} on the wiki` : 'A wiki country page'}
-      text={`${description} Made with ${siteName}.`}
-      description={() => description}
-      heading={name ? `Share ${name}` : 'Share your country page'}
-      said={{ link: 'Link copied: the whole form is in it.' }}
-    />
-    <p class="eu-help">The link holds everything you typed. The profile file carries your nation from one Eurth tool to the next.</p>
-  </section>
+        <Section id={PAGE} title="The page" icon={faFileLines} step={GROUPS.length + 1} help="Where the wikitext is going, and how much of the template it keeps." class="wiki-section">
+          <fieldset class="eu-options">
+            <legend class="eu-label">The page is</legend>
+            <div class="eu-row">
+              {#each TARGETS as t (t.id)}
+                <label class="eu-pill"><input type="radio" name="target" value={t.id} bind:group={target} /><span class="eu-check"><Icon icon={faCheck} /></span> {t.label}</label>
+              {/each}
+            </div>
+            <p class="eu-help">{TARGETS.find((t) => t.id === target)?.help}</p>
+          </fieldset>
+
+          {#if target === 'live'}
+            <label class="eu-field">
+              <span class="eu-label">Your nation's own navbox</span>
+              <input class="eu-input" bind:value={navbox} maxlength="80" autocomplete="off" placeholder={name ? `${name} topics` : 'Teland topics'} aria-describedby="help-navbox" />
+              <span class="eu-help" id="help-navbox">The name of its template, if your nation has one. Left empty, only the Eurth navbox is added.</span>
+            </label>
+          {/if}
+
+          <fieldset class="eu-options">
+            <legend class="eu-label">Empty fields</legend>
+            <div class="eu-row">
+              <label class="eu-pill"><input type="checkbox" bind:checked={blanks} /><span class="eu-check"><Icon icon={faCheck} /></span> Keep the empty fields</label>
+            </div>
+            <p class="eu-help">With the empty fields kept, the infobox has every line of the tutorial's template, so you can fill in the rest on the wiki later.</p>
+          </fieldset>
+        </Section>
+      </form>
+    {/snippet}
+
+    {#snippet result()}
+      <Section id={RESULT} title="Preview" icon={faEye} help="The infobox, as the wiki draws it." class="wiki-section wiki-preview">
+        <div class="wikibox" data-theme="light" bind:this={wikibox}>
+          {#if box.title}
+            <p class="title" data-row="conventional_long_name" class:active={active === 'conventional_long_name'}>{box.title}</p>
+            {#each box.top.filter((item) => item.param === 'native_name') as item (item.param)}
+              <p class="top" data-row={item.param} class:active={active === item.param}><i>{item.shown}</i></p>
+            {/each}
+            {#if flag || arms}
+              <div class="symbols">
+                {#if flag}<img src={flag} alt="Flag of {name}" class="flag" />{/if}
+                {#if arms}<img src={arms} alt="Coat of arms of {name}" class="arms" />{/if}
+              </div>
+            {/if}
+            <p class="files">
+              {#if flag && arms}
+                Flag and arms from your profile
+              {:else}
+                To upload: {[flag ? '' : box.flagFile, arms ? '' : box.armsFile].filter(Boolean).join(', ')}
+              {/if}
+            </p>
+            {#each box.top.filter((item) => item.param !== 'native_name') as item (item.param)}
+              <p class="top" data-row={item.param} class:active={active === item.param}><b>{item.label}:</b> {item.shown}</p>
+            {/each}
+            {#if box.rows.length}
+              <table>
+                <tbody>
+                  {#each box.rows as row, i (row.param)}
+                    <tr class:sub={row.sub} class:active={active === row.param} data-row={row.param} style:--delay={delay(i)}>
+                      <th scope="row">{row.label}</th>
+                      <td>{row.shown}</td>
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            {/if}
+          {:else}
+            <p class="empty">Your infobox builds itself here, row by row, as you fill in the form. Start with the name, or press Random.</p>
+          {/if}
+        </div>
+        <p class="eu-visually-hidden" aria-live="polite">{description}</p>
+
+        <div class="eu-row">
+          <button type="button" class="eu-btn eu-btn--primary" data-click="bounce" onclick={() => copy('infobox', infobox, 'Infobox copied. Paste it at the top of your page.')}>
+            <Icon icon={copied === 'infobox' ? faCheck : faCopy} />
+            {copied === 'infobox' ? 'Copied' : 'Copy infobox'}
+          </button>
+          <button type="button" class="eu-btn" data-click="bounce" onclick={() => copy('page', page, pageSaid)}>
+            <Icon icon={copied === 'page' ? faCheck : faCopy} />
+            {copied === 'page' ? 'Copied' : 'Copy whole page'}
+          </button>
+        </div>
+        <p class="eu-help">Both copy wikitext, ready to paste into IIWiki. To read it first, or to keep it as a file, see Export below.</p>
+      </Section>
+    {/snippet}
+
+    {#snippet after()}
+      <SaveShareCard
+        url={link}
+        title={name ? `${name} on the wiki` : 'A wiki country page'}
+        text={`${description} Made with ${siteName}.`}
+        description={() => description}
+        markdown={() => markdown(country, link)}
+        shareHeading={name ? `Share ${name}` : 'Share your country page'}
+        said={{ link: 'Link copied: the whole form is in it.' }}
+        help="The link holds everything you typed. A profile file fills in what your other Eurth tools already know (names, flag, government, numbers, currency) and carries your nation on to the next one. Nothing is kept in this browser."
+      >
+        <ProfileButtons profile={saved} onload={loaded} onerror={(errors) => toast(errors[0]?.message ?? "That file isn't a nation profile. Pick one that ends in .eurth.json.")} />
+      </SaveShareCard>
+
+      <ExportCard name={file} {formats}>
+        {#if pictureDownloads.length}
+          <Downloads items={pictureDownloads} label="For the wiki, download the" failed="That picture couldn't be drawn. Try the SVG: end the file name in .svg." />
+          <p class="eu-help">The pictures carry the names the infobox asks for{images.flag && box.flagFile ? `, such as “${box.flagFile}”` : ''}. Upload them to the wiki as they are.</p>
+        {:else}
+          <p class="eu-help">Load a profile that carries a flag or a coat of arms, and they download here under the names the infobox asks for.</p>
+        {/if}
+      </ExportCard>
+    {/snippet}
+  </MakerLayout>
 </div>
 
 <style>
+  /* Whatever is pinned inside the maker stops under the section bar, and a jump to a section
+     lands clear of it. --wiki-nav is the bar's height, measured. */
   .creator {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-    gap: var(--space-6);
-    align-items: start;
+    --wiki-top: var(--eu-sticky-top, 0px);
+    /* The section bar's row is wider than a phone: it scrolls in place, and must not widen the page. */
+    min-width: 0;
   }
 
-  .form {
-    gap: var(--space-4);
+  .creator :global(.eu-maker) {
+    --eu-sticky-top: calc(var(--wiki-top) + var(--wiki-nav, 0px));
   }
 
-  .group {
-    border-top: 1px solid var(--line-strong);
+  .creator :global(.wiki-section) {
+    scroll-margin-top: var(--wiki-nav, 0px);
   }
 
-  summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-1) var(--space-3);
-    min-height: var(--size-target);
-    padding: var(--space-2) 0;
-    cursor: pointer;
+  .sections {
+    display: contents;
   }
 
-  .group-name {
-    font: var(--type-heading);
+  /* The control that opens a section: a button that says so, at the end of the heading's line. */
+  .toggle {
+    margin-left: auto;
   }
 
-  .count {
-    font: var(--type-note);
-  }
-
-  .group-body {
-    gap: var(--space-3);
-    padding-bottom: var(--space-4);
+  .toggle-more {
+    align-self: flex-start;
   }
 
   .fields {
@@ -382,47 +456,20 @@
     align-items: start;
   }
 
-  .more .fields {
-    padding-top: var(--space-2);
-  }
-
-  .result {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    min-width: 0;
-  }
-
-  .heading {
-    justify-content: space-between;
-  }
-
-  .options {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  .options.across {
-    flex-flow: row wrap;
-  }
-
-  .keep {
-    align-self: flex-start;
+  [hidden] {
+    display: none;
   }
 
   /* The infobox, as a wiki draws it: a light, bordered box, whatever the theme around it. */
   .wikibox {
+    align-self: center;
     width: 100%;
     max-width: 340px;
     padding: var(--space-2);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
     background: var(--surface-raised);
+    color: var(--ink);
     font: var(--type-note);
   }
 
@@ -447,14 +494,14 @@
   .flag {
     width: auto;
     max-width: 55%;
-    height: 64px;
+    height: var(--space-16);
     border: 1px solid var(--line);
   }
 
   .arms {
     width: auto;
     max-width: 30%;
-    height: 64px;
+    height: var(--space-16);
   }
 
   .files,
@@ -497,6 +544,12 @@
     font-weight: 400;
   }
 
+  /* The row of the field being filled in: marked by a rule at its side as well as its ground. */
+  .active {
+    background: var(--hover);
+    box-shadow: inset var(--size-ring) 0 0 var(--accent-text);
+  }
+
   /* The signature touch: each row slides into place as its field fills in. */
   tr {
     animation: row-in 200ms ease-out both;
@@ -510,49 +563,17 @@
     }
   }
 
-  .code {
-    max-height: 420px;
-    margin: 0;
-    padding: var(--space-3);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-md);
-    background: var(--surface);
-    overflow: auto;
-    white-space: pre;
-  }
-
-  .steps {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-    margin: 0;
-    padding: var(--space-2) 0 0 var(--space-5);
-  }
-
-  .steps li {
-    min-width: 0;
-  }
-
-  .steps li > * + * {
-    margin-top: var(--space-2);
-  }
-
-  .steps h3 {
-    font: var(--type-heading);
-  }
-
-  .where {
-    overflow-wrap: anywhere;
-  }
-
-  @media (max-width: 900px) {
-    .creator {
-      grid-template-columns: minmax(0, 1fr);
+  /* Beside the form the preview is pinned, so it must fit the screen: a long infobox scrolls
+     inside its own frame. */
+  @media (min-width: 901px) {
+    .creator :global(.wiki-preview) {
+      max-height: calc(100dvh - var(--eu-sticky-top, 0px) - var(--space-8));
     }
 
-    /* On a phone the result comes first: it is what the visitor came for, and the form is long. */
-    .result {
-      order: -1;
+    .wikibox {
+      flex: 0 1 auto;
+      min-height: calc(4 * var(--size-target));
+      overflow-y: auto;
     }
   }
 
