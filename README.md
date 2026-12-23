@@ -7,7 +7,7 @@ It follows Orioni's "Eurth country setup" tutorial, kept here as [docs/sandbox-7
 ## Use
 
 1. Start typing in section 1, press Random for an invented country, or load your nation's profile file (`<nation>.eurth.json`) under "Save & share". Names, flag, arms, government, numbers, currency and calendar come in from the profile; everything stays editable.
-2. Work through the numbered sections you care about. The bar under the name jumps to any of them, its search finds a field by a few letters ("pop", "money", even "captial"), and each section opens with its "Show fields" button. The preview beside the form builds itself, row by row, as the wiki will draw it.
+2. Work through the numbered sections you care about. The bar under the name jumps to any of them, its search finds a field by a few letters ("pop", "money", even "captial"), and each section opens with its "Show fields" button. On a keyboard, `/` goes to the search and `[` and `]` to the section before and after. The preview beside the form builds itself, row by row, as the wiki will draw it.
 3. In section 9, choose "For my sandbox" (no footer navboxes, no category, so a draft stays out of the Eurth tracker) or "For the live page" (with them).
 4. Copy the infobox, or the whole page with the tutorial's prompt under every heading, and paste it into the wiki's editor. "Export" shows the same text to read first or to keep as a file, and the country as Markdown for the forum.
 5. Download the flag and the arms under the file names the infobox asks for, and upload them to the wiki.

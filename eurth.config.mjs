@@ -13,10 +13,15 @@ export const site = defineSite({
   title: 'Wiki: free online wiki country page maker for worldbuilders',
   description: "A free online wiki country page maker for worldbuilders: fill in your nation's details and copy a ready-to-paste infobox and page skeleton for IIWiki. No account needed.",
   tagline: 'Your country, wiki-ready',
-  // What Wiki does, for the About window on every page. It has no keyboard shortcuts of its own, so no "keys".
+  // What Wiki does, for the About window on every page, and the creator's single keys (Governmint's own).
   about: [
     'Fill in what you know about your nation and Wiki writes the wikitext for IIWiki: the country infobox and a page skeleton with a prompt under every heading. A preview builds the infobox row by row as you type, the way the wiki will draw it.',
     "Start with the name, press Random, show an example, or load your nation's profile file and let it fill in what it knows. The form comes in numbered sections, with a bar that jumps between them and a search that finds any field by a few letters. A sandbox draft leaves out the navboxes and the category; the live page puts them back. Everything follows Eurth's country setup tutorial.",
+  ],
+  keys: [
+    { keys: '/', does: 'Search the fields of the creator' },
+    { keys: '[', does: 'The section before' },
+    { keys: ']', does: 'The next section' },
   ],
   pages: [
     { href: '/', label: 'Creator' },

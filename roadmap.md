@@ -6,7 +6,7 @@ Three parts: what comes next, what each release added (newest first), and what's
 
 ## Where to pick up
 
-**23 December 2026.** Wiki is live at wiki.eurth.org: its door opened on 23 December 2026 at 00:00 in Brussels. Three releases followed Stijn's reviews that day. 0.2.0 brought the creator up to the handbook of @eurth/style 1.18.0. 0.3.0 rebuilt the three written pages (Guide, Glossary, Examples), which he found to be walls of text with no links, no icons and no fun. 0.4.0 rebuilt the section bar after Governmint's, which he found rounded, colourless and misplaced, and gave it a search. `npm run check`, `npm run build`, `npm test` (190 tests, the suite's "adopted" checks among them), `npm run axe` and `npm run smoke` all pass on @eurth/style 1.18.0 and @eurth/profile 1.1.1. Every green push to `main` deploys to the live site, and the nightly run keeps the packages up to date.
+**23 December 2026.** Wiki is live at wiki.eurth.org: its door opened on 23 December 2026 at 00:00 in Brussels. Three releases followed Stijn's reviews that day. 0.2.0 brought the creator up to the handbook of @eurth/style 1.18.0. 0.3.0 rebuilt the three written pages (Guide, Glossary, Examples), which he found to be walls of text with no links, no icons and no fun. 0.4.0 rebuilt the section bar after Governmint's, which he found rounded, colourless and misplaced, and gave it a search; 0.4.1 made its row follow the page, which 0.4.0 had broken. `npm run check`, `npm run build`, `npm test` (192 tests, the suite's "adopted" checks among them), `npm run axe` and `npm run smoke` all pass on @eurth/style 1.18.0 and @eurth/profile 1.1.1. Every green push to `main` deploys to the live site, and the nightly run keeps the packages up to date.
 
 The paste test still stands: on 15 November 2026 Stijn pasted the whole page of all four examples into a sandbox on IIWiki and each rendered fine. Neither release changes the wikitext; the tests that hold it to Sandbox 7 are untouched. The six starters of 0.3.0 (Republic, Kingdom and so on) use only parameters that test covered, but the starters themselves have not been pasted.
 
@@ -29,6 +29,15 @@ Waiting on others:
 - **Examples with their pictures:** an example opened from the Examples page comes without its flag and arms, because a link holds text only. Offer the example profiles as files to load.
 - **Languages as links:** official languages go out as plain text. Sandbox 7 doesn't say whether to link them.
 - **More than two leaders and events:** the form has two of each, as Sandbox 7 does; the template takes more.
+
+## 23 December 2026: 0.4.1
+
+What 0.4.0 left out of Governmint's bar, after Stijn pointed at it ([feedback log](docs/feedback-log.md), row 15): "Governmint also scrolls through the navigation when you move down the page."
+
+- **Fixed, the row follows the page:** as you move down the form, the row of links slides sideways to keep the section you are in in view, as Governmint's does. In 0.4.0 it stood still: Governmint's code places a link by its `offsetLeft`, and Wiki's list items had been made their own offset parents, so the sum always came to nothing. The link is now measured on the screen, and a test names the mistake.
+- **One link is always marked:** the first section is the current one from the top of the page, as on Governmint, where 0.4.0 marked none until the form had scrolled up. The line that decides is Governmint's too, a little under the bar.
+- **Governmint's keys:** `/` goes to the search, `[` and `]` to the section before and after. They stay quiet while you type and when About has single keys switched off, and About lists them.
+- **Not taken over, on purpose:** Governmint's progress line along the bottom of its bar. The handbook gives every other tool the suite's line, under the name line, and says a tool doesn't draw its own; Wiki's therefore runs along the top of the bar.
 
 ## 23 December 2026: 0.4.0
 

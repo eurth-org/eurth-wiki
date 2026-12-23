@@ -8,13 +8,14 @@
    *
    * The search finds a field by a few letters (src/wiki/search.ts); the tool decides what a
    * match looks like and goes to it. Enter steps to the next match, Shift+Enter to the one
-   * before, Escape clears.
+   * before, Escape clears. Governmint's keys work here too: / goes to the search, and [ and ]
+   * to the section before and after.
    *
    * @eurth/style has no part for this, so it is Wiki's own, made of the suite's tokens. It
    * sticks at --eu-sticky-top, never at 0, so the name line doesn't cover it.
    */
   import { faChevronDown, faChevronLeft, faChevronRight, faChevronUp, faMagnifyingGlass, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
-  import { calm } from '@eurth/style';
+  import { calm, shortcutsOn } from '@eurth/style';
   import Icon from '@eurth/style/components/Icon.svelte';
   import { tick } from 'svelte';
 
@@ -66,18 +67,22 @@
   // How far the bar has been carried off with the end of the tool: 0 while the tool is in view.
   let away = $state(0);
 
-  // Where you are: the last section whose top has come into the upper quarter of the screen
-  // under the bar. A jump stops a little short of the bar, so the line can't be the bar itself.
+  // The sections that have a link just now: on a wide screen the result stands beside the form
+  // and has none.
+  function shown(): NavSection[] {
+    const wide = !matchMedia('(max-width: 900px)').matches;
+    return sections.filter((section) => !(section.narrow && wide) && (document.getElementById(section.id)?.getClientRects().length ?? 0) > 0);
+  }
+
+  // Where you are, as Governmint reckons it: the last section whose top has passed a line a
+  // little under the bar, and the first one until then, so one link is always marked.
   function locate() {
     const top = bar.getBoundingClientRect().top - away;
-    const line = top + bar.offsetHeight + innerHeight / 4;
-    // On a wide screen the result stands beside the form and has no link here.
-    const wide = !matchMedia('(max-width: 900px)').matches;
-    let found = '';
-    for (const section of sections) {
-      const el = document.getElementById(section.id);
-      if (!el || el.getClientRects().length === 0 || (section.narrow && wide)) continue;
-      if (el.getBoundingClientRect().top <= line) found = section.id;
+    const line = top + bar.offsetHeight + 64;
+    const all = shown();
+    let found = all[0]?.id ?? '';
+    for (const section of all) {
+      if (document.getElementById(section.id)!.getBoundingClientRect().top <= line) found = section.id;
     }
     current = found;
 
@@ -106,31 +111,54 @@
     };
   });
 
-  // Keep the current section's link in view. Only the row scrolls: scrollIntoView would move the page too.
+  // The row follows the page: as you move down, it slides sideways to keep the current section's
+  // link in view. Only the row scrolls (scrollIntoView would move the page too). The link's place
+  // is measured on the screen, because each list item is its own offset parent here.
   $effect(() => {
     const link = current ? list.querySelector<HTMLElement>(`[href="#${current}"]`) : null;
     if (!link) return;
-    const left = link.offsetLeft - list.offsetLeft;
+    const left = link.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft;
     if (left < list.scrollLeft || left + link.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollTo({ left: left - 16, behavior: calm() ? 'auto' : 'smooth' });
   });
 
   const slide = (direction: 1 | -1) => list.scrollBy({ left: direction * list.clientWidth * 0.7, behavior: calm() ? 'auto' : 'smooth' });
 
   // The link works without script. With it, the section opens first, and the keyboard lands in it.
-  async function jump(event: MouseEvent, id: string) {
-    event.preventDefault();
+  async function go(id: string, focus = true) {
     onjump?.(id);
     await tick();
     const el = document.getElementById(id);
     if (!el) return;
     el.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
-    el.querySelector<HTMLElement>('button, input, select, a[href]')?.focus({ preventScroll: true });
+    if (focus) el.querySelector<HTMLElement>('button, input, select, a[href]')?.focus({ preventScroll: true });
+  }
+
+  function jump(event: MouseEvent, id: string) {
+    event.preventDefault();
+    void go(id);
+  }
+
+  // Governmint's single keys: / for the search, [ and ] for the section before and after. They
+  // stay quiet while you type, while a window is open, and when About has them switched off.
+  function shortcuts(event: KeyboardEvent) {
+    const target = event.target as HTMLElement | null;
+    const typing = !!target?.closest('input, textarea, select, [contenteditable]');
+    if (typing || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]') || !shortcutsOn()) return;
+    if (event.key === '/' && onsearch) {
+      event.preventDefault();
+      document.getElementById('field-search')?.focus();
+    } else if (event.key === '[' || event.key === ']') {
+      const all = shown();
+      const at = all.findIndex((section) => section.id === current);
+      const next = all[Math.max(0, Math.min(all.length - 1, at + (event.key === ']' ? 1 : -1)))];
+      if (next) void go(next.id, false);
+    }
   }
 
   // The search waits for a pause in the typing, as Governmint's does.
   function search() {
     clearTimeout(timer);
-    timer = setTimeout(() => onsearch?.(query.trim()), 200);
+    timer = setTimeout(() => onsearch?.(query.trim()), 250);
   }
 
   function clear() {
@@ -156,6 +184,8 @@
     }
   }
 </script>
+
+<svelte:window onkeydown={shortcuts} />
 
 <nav class="bar" class:gone={away < -height} aria-label="Sections of the form" bind:this={bar} style:transform={away ? `translateY(${away}px)` : undefined}>
   <div class="inner">
@@ -360,6 +390,9 @@
     font: var(--type-body-sm);
     text-decoration: none;
     white-space: nowrap;
+    transition:
+      background-color 0.15s,
+      border-color 0.25s;
   }
 
   a:hover {

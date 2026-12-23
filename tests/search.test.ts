@@ -158,6 +158,19 @@ group('the section bar', () => {
     expect(style).toMatch(/a\[aria-current\] \{\s*border-bottom-color: var\(--swatch/);
   });
 
+  // The row once stood still while the page moved: each list item is its own offset parent, so
+  // a link's offsetLeft says nothing about its place in the row.
+  it('follows the page by where the link is on the screen, not by offsetLeft', () => {
+    expect(bar).not.toMatch(/link\.offsetLeft/);
+    expect(bar).toContain('link.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft');
+  });
+
+  it('keeps its single keys quiet when About has them switched off, and lists them there', () => {
+    expect(bar).toContain('!shortcutsOn()');
+    const config = readFileSync(new URL('../eurth.config.mjs', import.meta.url), 'utf8');
+    for (const key of ['/', '[', ']']) expect(config).toContain(`{ keys: '${key}',`);
+  });
+
   it('is pinned under the name line, never at the top of the screen', () => {
     expect(style).toContain('top: var(--eu-sticky-top, 0px);');
   });
