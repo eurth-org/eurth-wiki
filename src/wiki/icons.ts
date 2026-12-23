@@ -1,6 +1,6 @@
 /**
- * The icons Wiki gives its own things, so a section of the form, its link in the section bar
- * and its card in the guide all carry the same one.
+ * The icons Wiki gives its own things, and the colour each is drawn in, so a section of the
+ * form, its link in the section bar and its card in the guide all carry the same one.
  */
 import {
   faAsterisk,
@@ -41,3 +41,23 @@ export const SECTION_ICONS: Record<string, IconDefinition> = {
   Demographics: faPeopleGroup,
   Culture: faMasksTheater,
 };
+
+/**
+ * Each section's colour, as Governmint gives each of its sections one: Eurth's forum category
+ * colours (the cat- tokens of @eurth/style), for the icon only, never for text or a ground.
+ */
+export type Swatch = 'teal' | 'sky' | 'green' | 'amber' | 'red' | 'vermilion' | 'lime' | 'grey' | 'cerulean';
+export const GROUP_SWATCHES: Record<GroupId | 'page', Swatch> = {
+  names: 'teal',
+  symbols: 'sky',
+  geography: 'green',
+  demographics: 'amber',
+  politics: 'red',
+  history: 'vermilion',
+  statistics: 'lime',
+  footnotes: 'grey',
+  page: 'cerulean',
+};
+
+/** A swatch as a CSS colour. */
+export const swatchColor = (swatch: Swatch): string => `var(--cat-${swatch})`;

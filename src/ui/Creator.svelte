@@ -4,7 +4,8 @@
    * the wiki will draw it. The form follows docs/sandbox-7.wiki through src/wiki/fields.ts.
    *   - the layout is the suite's (MakerLayout, Section, SaveShareCard, ExportCard), with one
    *     part of Wiki's own: the section bar (SectionNav.svelte), which the suite has no part
-   *     for yet;
+   *     for yet. It follows Governmint's: a band straight under the name line, with a search
+   *     that finds a field by a few letters;
    *   - the state lives in the link (?d=…), read safely on arrival and kept in step after;
    *   - nothing is stored: "save" is a link, the copied wikitext or the nation's profile file;
    *   - a loaded profile fills in what it knows, and its flag and arms are only ever shown
@@ -28,7 +29,7 @@
   } from '@fortawesome/free-solid-svg-icons';
   import { svgDataUrl, type EurthProfile } from '@eurth/profile';
   import ProfileButtons from '@eurth/profile/ProfileButtons.svelte';
-  import { copyText, download, fileSlug, stateFromLocation, stateLink, stateToLocation, svgToPicture, toast } from '@eurth/style';
+  import { calm, copyText, download, fileSlug, stateFromLocation, stateLink, stateToLocation, svgToPicture, toast } from '@eurth/style';
   import Downloads, { type DownloadItem } from '@eurth/style/components/Downloads.svelte';
   import ExportCard from '@eurth/style/components/ExportCard.svelte';
   import type { ExportFormat } from '@eurth/style/components/ExportPanel.svelte';
@@ -39,13 +40,14 @@
   import Section from '@eurth/style/components/Section.svelte';
   import { onMount, tick } from 'svelte';
   import { FIELD, GROUPS, fieldsOf, type Field, type GroupId } from '../wiki/fields';
-  import { GROUP_ICONS } from '../wiki/icons';
+  import { GROUP_ICONS, GROUP_SWATCHES, swatchColor } from '../wiki/icons';
   import { autos, describe, infoboxWikitext, nameOf, preview } from '../wiki/infobox';
   import { markdown } from '../wiki/markdown';
   import { LINK_VERSION, clean, compact, defaults, isEmpty, parseNumber, type Country } from '../wiki/model';
   import { TARGETS, pageSkeleton, type Target } from '../wiki/page';
   import { fromProfile, pictures, toProfile } from '../wiki/profile';
   import { random } from '../wiki/random';
+  import { searchFields } from '../wiki/search';
   import SectionNav, { type NavSection } from './SectionNav.svelte';
 
   // Passed in by the page: browser code never imports eurth.config.mjs (see the note there).
@@ -56,8 +58,8 @@
   const PAGE = 'page';
   const RESULT = 'result';
   const sections: NavSection[] = [
-    ...GROUPS.map((group, g) => ({ id: group.id, label: group.label, icon: ICONS[group.id], step: g + 1 })),
-    { id: PAGE, label: 'The page', icon: faFileLines, step: GROUPS.length + 1 },
+    ...GROUPS.map((group, g) => ({ id: group.id, label: group.label, icon: ICONS[group.id], color: swatchColor(GROUP_SWATCHES[group.id]), step: g + 1 })),
+    { id: PAGE, label: 'The page', icon: faFileLines, color: swatchColor(GROUP_SWATCHES.page), step: GROUPS.length + 1 },
     { id: RESULT, label: 'Result', icon: faEye, narrow: true },
   ];
 
@@ -75,6 +77,11 @@
   // The field the visitor is in: its row in the preview is brought into view and marked.
   let active = $state('');
   let wikibox: HTMLElement | undefined = $state();
+  // The search in the section bar works like find-in-page: every match is marked while the box
+  // has words in it, the best one first, and Enter steps through them.
+  let hits = $state<string[]>([]);
+  let hit = $state(0);
+  const hitCounts = $derived(Object.fromEntries(GROUPS.map((group) => [group.id, hits.filter((param) => FIELD[param]?.group === group.id).length])));
 
   const box = $derived(preview(country));
   const filledIn = $derived(autos(country));
@@ -227,6 +234,29 @@
     for (const group of GROUPS) open[group.id] = show;
   }
 
+  function search(query: string) {
+    hits = searchFields(query).map((found) => found.param);
+    hit = 0;
+    void showHit();
+  }
+
+  function step(direction: 1 | -1) {
+    if (!hits.length) return;
+    hit = (hit + direction + hits.length) % hits.length;
+    void showHit();
+  }
+
+  // Open the match's section (and its rarer fields, if it is one of them) and bring it to the
+  // middle of the screen. The keyboard stays in the search box, to type on or step further.
+  async function showHit() {
+    const field = FIELD[hits[hit] ?? ''];
+    if (!field) return;
+    open[field.group] = true;
+    if (field.more) moreOpen[field.group] = true;
+    await tick();
+    document.querySelector<HTMLElement>(`[data-param="${field.param}"]`)?.closest('label')?.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' });
+  }
+
   // The section bar opens a section before the page moves to it.
   function jump(id: string) {
     if (id in open) open[id] = true;
@@ -237,8 +267,8 @@
 </script>
 
 {#snippet control(f: Field)}
-  <label class="eu-field">
-    <span class="eu-label">{f.label}</span>
+  <label class="eu-field" class:matched={hits.includes(f.param)} class:current={hits[hit] === f.param}>
+    <span class="eu-label"><span class="name">{f.label}</span></span>
     {#if f.kind === 'choice'}
       <select class="eu-select" bind:value={country[f.param]} aria-describedby="help-{f.param}" data-param={f.param}>
         {#each f.choices ?? [] as choice (choice.value)}
@@ -262,8 +292,8 @@
   </label>
 {/snippet}
 
-<div class="eu-stack creator" style:--wiki-nav="{navHeight}px">
-  <SectionNav {sections} onjump={jump} bind:height={navHeight} />
+<div class="creator" style:--wiki-nav="{navHeight}px">
+  <SectionNav {sections} onjump={jump} bind:height={navHeight} until=".creator > .eu-maker" {hitCounts} hitCount={hits.length} {hit} onsearch={search} onstep={step} />
 
   <MakerLayout pin settingsFirst resultWidth={1} resultLabel="Your infobox">
     {#snippet toolbar()}
@@ -288,7 +318,7 @@
         {#each GROUPS as group, g (group.id)}
           {@const all = fieldsOf(group.id)}
           {@const more = all.filter((f) => f.more)}
-          <Section id={group.id} title={group.label} icon={ICONS[group.id]} step={g + 1} help={group.help} class="wiki-section">
+          <Section id={group.id} title={group.label} icon={ICONS[group.id]} step={g + 1} help={group.help} class="wiki-section tint-{GROUP_SWATCHES[group.id]}">
             {#snippet heading()}
               <button type="button" class="eu-btn toggle" aria-expanded={open[group.id]} aria-controls="fields-{group.id}" onclick={() => (open[group.id] = !open[group.id])}>
                 <span class="eu-data">{filled[group.id]} of {all.length} filled in</span>
@@ -318,7 +348,7 @@
           </Section>
         {/each}
 
-        <Section id={PAGE} title="The page" icon={faFileLines} step={GROUPS.length + 1} help="Where the wikitext is going, and how much of the template it keeps." class="wiki-section">
+        <Section id={PAGE} title="The page" icon={faFileLines} step={GROUPS.length + 1} help="Where the wikitext is going, and how much of the template it keeps." class="wiki-section tint-{GROUP_SWATCHES.page}">
           <fieldset class="eu-options">
             <legend class="eu-label">The page is</legend>
             <div class="eu-row">
@@ -431,12 +461,29 @@
 </div>
 
 <style>
-  /* Whatever is pinned inside the maker stops under the section bar, and a jump to a section
-     lands clear of it. --wiki-nav is the bar's height, measured. */
+  /*
+   * The creator adds no box of its own to the page: its parts stand in the start page's own
+   * column (MakerPage's), which lets the section bar come first, above the page's opening
+   * words and straight under the name line, as Governmint's does. The bar is pulled up over
+   * the page's top padding (--space-8, or --space-6 on a narrow screen: the suite's .eu-main).
+   * Whatever is pinned inside the maker stops under the bar, and a jump to a section lands
+   * clear of it. --wiki-nav is the bar's height, measured.
+   */
   .creator {
     --wiki-top: var(--eu-sticky-top, 0px);
-    /* The section bar's row is wider than a phone: it scrolls in place, and must not widen the page. */
-    min-width: 0;
+    display: contents;
+  }
+
+  .creator > :global(nav) {
+    order: -1;
+    margin-top: calc(-1 * var(--space-8));
+    margin-bottom: var(--space-4);
+  }
+
+  @media (max-width: 720px) {
+    .creator > :global(nav) {
+      margin-top: calc(-1 * var(--space-6));
+    }
   }
 
   .creator :global(.eu-maker) {
@@ -445,6 +492,59 @@
 
   .creator :global(.wiki-section) {
     scroll-margin-top: var(--wiki-nav, 0px);
+  }
+
+  /* Each section's icon in the section's own colour, the same as in the bar (src/wiki/icons.ts). */
+  .creator :global(.wiki-section > .eu-card-title > .eu-icon) {
+    color: var(--swatch, var(--accent-text));
+  }
+
+  .creator :global(.tint-teal) {
+    --swatch: var(--cat-teal);
+  }
+
+  .creator :global(.tint-sky) {
+    --swatch: var(--cat-sky);
+  }
+
+  .creator :global(.tint-green) {
+    --swatch: var(--cat-green);
+  }
+
+  .creator :global(.tint-amber) {
+    --swatch: var(--cat-amber);
+  }
+
+  .creator :global(.tint-red) {
+    --swatch: var(--cat-red);
+  }
+
+  .creator :global(.tint-vermilion) {
+    --swatch: var(--cat-vermilion);
+  }
+
+  .creator :global(.tint-lime) {
+    --swatch: var(--cat-lime);
+  }
+
+  .creator :global(.tint-grey) {
+    --swatch: var(--cat-grey);
+  }
+
+  .creator :global(.tint-cerulean) {
+    --swatch: var(--cat-cerulean);
+  }
+
+  /* A field the search found: its name marked, as a find-in-page marks a word. The one the
+     search is on has a frame as well, so it never rests on colour alone. */
+  .matched .name {
+    background: var(--highlight);
+    color: var(--on-highlight);
+  }
+
+  .current {
+    outline: var(--size-ring) solid var(--focus-ring);
+    outline-offset: var(--space-1);
   }
 
   .sections {

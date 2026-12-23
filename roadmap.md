@@ -6,7 +6,7 @@ Three parts: what comes next, what each release added (newest first), and what's
 
 ## Where to pick up
 
-**23 December 2026.** Wiki is live at wiki.eurth.org: its door opened on 23 December 2026 at 00:00 in Brussels. Two releases followed Stijn's reviews that day. 0.2.0 brought the creator up to the handbook of @eurth/style 1.18.0. 0.3.0 rebuilt the three written pages (Guide, Glossary, Examples), which he found to be walls of text with no links, no icons and no fun. `npm run check`, `npm run build`, `npm test` (170 tests, the suite's "adopted" checks among them), `npm run axe` and `npm run smoke` all pass on @eurth/style 1.18.0 and @eurth/profile 1.1.1. Every green push to `main` deploys to the live site, and the nightly run keeps the packages up to date.
+**23 December 2026.** Wiki is live at wiki.eurth.org: its door opened on 23 December 2026 at 00:00 in Brussels. Three releases followed Stijn's reviews that day. 0.2.0 brought the creator up to the handbook of @eurth/style 1.18.0. 0.3.0 rebuilt the three written pages (Guide, Glossary, Examples), which he found to be walls of text with no links, no icons and no fun. 0.4.0 rebuilt the section bar after Governmint's, which he found rounded, colourless and misplaced, and gave it a search. `npm run check`, `npm run build`, `npm test` (190 tests, the suite's "adopted" checks among them), `npm run axe` and `npm run smoke` all pass on @eurth/style 1.18.0 and @eurth/profile 1.1.1. Every green push to `main` deploys to the live site, and the nightly run keeps the packages up to date.
 
 The paste test still stands: on 15 November 2026 Stijn pasted the whole page of all four examples into a sandbox on IIWiki and each rendered fine. Neither release changes the wikitext; the tests that hold it to Sandbox 7 are untouched. The six starters of 0.3.0 (Republic, Kingdom and so on) use only parameters that test covered, but the starters themselves have not been pasted.
 
@@ -15,7 +15,7 @@ On this machine Astro needs Homebrew's Node: put `/opt/homebrew/opt/node@26/bin`
 Waiting on others:
 
 - **Stijn, two answers** (see "Open questions").
-- **@eurth/style, a section bar.** Wiki's bar of links to the sections of its form (`src/ui/SectionNav.svelte`) is its own, because the suite has no part for one; Governmint has its own too. If the suite gets one, Wiki should use it and delete its own. Not yet asked for in eurth-org/eurth-style.
+- **@eurth/style, a section bar.** Wiki's bar (`src/ui/SectionNav.svelte`: the field search and a link to each section of the form) is its own, because the suite has no part for one; Governmint has its own too. To stand straight under the name line, above the page's opening words, it takes two liberties with `MakerPage`: the creator's wrapper is `display: contents`, so the bar is an item of the page's own column and can come first, and the bar is pulled up over the page's top padding. A part in the suite would need neither. If the suite gets one, Wiki should use it and delete its own. Not yet asked for in eurth-org/eurth-style.
 - **@eurth/style, written pages with more in them.** `GlossaryPage` and `GalleryPage` take a term or a tile as plain text, so they can't carry an icon, a link inside a definition, or a line that says where a word is used. Wiki's Glossary and Examples are therefore built from the suite's smaller parts (`Page`, `PageHead`, `NextStep`, the `eu-terms`, `eu-term` and `eu-gallery` classes). If the layouts learn those three things, Wiki should go back to them. Not yet asked for in eurth-org/eurth-style.
 - **@eurth/profile, new fields for the `wiki` section.** Wiki keeps five everyday details there that the schema doesn't describe yet: `callingCode`, `timeZone`, `utcOffset`, `internetDomain` and `dateFormat`, each a text of at most 80 characters. The profile keeps unknown keys, so this works today. Asked for on 16 November 2026 in [eurth-org/eurth-profile#3](https://github.com/eurth-org/eurth-profile/issues/3): a minor release there, and nothing in Wiki has to change when it lands.
 
@@ -29,7 +29,19 @@ Waiting on others:
 - **Examples with their pictures:** an example opened from the Examples page comes without its flag and arms, because a link holds text only. Offer the example profiles as files to load.
 - **Languages as links:** official languages go out as plain text. Sandbox 7 doesn't say whether to link them.
 - **More than two leaders and events:** the form has two of each, as Sandbox 7 does; the template takes more.
-- **Search in the section bar:** Governmint's bar finds a setting by its name. With 109 fields, Wiki's could too.
+
+## 23 December 2026: 0.4.0
+
+The section bar, rebuilt after Governmint's, after Stijn's third review of the day ([feedback log](docs/feedback-log.md), rows 9 to 14): "The styling is completely different from `gov.eurth.org`; fix this!!"
+
+- **The bar where Governmint has it:** a band across the whole page, straight under the name line and above the page's opening words, in the name line's own colour with a hairline under it. It used to start below the intro, inside the column. Past the end of the tool it leaves with it, so it never hangs over "How it works" and the questions.
+- **Flat links:** the links are plain text in regular weight with no frame and no rounding. The section you are in is bold, with a straight line under it in the section's colour. The rounded underline (a shadow inside a rounded button) is gone, and a test keeps it gone.
+- **Only Governmint's hover:** a link under the pointer gets a flat ground and its icon a small nudge, as on gov.eurth.org. The lift and the frame of the suite's buttons are gone from the bar.
+- **A colour for every section:** each section's icon is drawn in one of Eurth's forum category colours (names teal, symbols sky, geography green, demographics amber, politics red, history vermilion, statistics lime, footnotes grey, the page cerulean), in the bar and on the section's heading in the form. One list, `GROUP_SWATCHES` in `src/wiki/icons.ts`.
+- **Search the fields:** a search box at the start of the bar, as on Governmint. It marks every field that matches, says "1 of 4", opens the section (and the rarer fields) that holds the match and brings it to the middle of the screen; Enter steps to the next, Shift+Enter to the one before, Escape clears. Each section's link shows how many matches it holds.
+- **The search is forgiving** (`src/wiki/search.ts`): the start of a word is enough ("pop"), so is a parameter name ("cctld"), a near miss ("captial", "goverment"), an abbreviation ("govt") or the everyday word for what the form calls something else ("money" for currency, "king" for the leaders, "phone" for the calling code). A word that is spelt right never brings its near misses along. The name of a section finds everything in it.
+- **On a phone** the search takes a row of its own and the sections the row under it, as on Governmint.
+- **Tests:** 20 more, for the search (every field can be found by its label and by its parameter, every everyday word leads somewhere), the colours, and the bar staying flat.
 
 ## 23 December 2026: 0.3.0
 
