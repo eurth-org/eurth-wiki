@@ -1,0 +1,32 @@
+---
+// A heading of the guide: its icon, and its number where the section is a step to take.
+import type { IconDefinition } from '@fortawesome/free-solid-svg-icons';
+import Fa from '@eurth/style/components/Fa.astro';
+
+interface Props {
+  id: string;
+  icon: IconDefinition;
+  step?: number;
+}
+const { id, icon, step } = Astro.props;
+---
+
+<h2 id={id} class="heading">
+  {step && <span class="eu-step"><span class="eu-visually-hidden">Step </span>{step}</span>}
+  <Fa icon={icon} />
+  <span><slot /></span>
+</h2>
+
+<style>
+  .heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    scroll-margin-top: var(--space-4);
+  }
+
+  .heading :global(.eu-icon) {
+    flex: none;
+    color: var(--accent-text);
+  }
+</style>

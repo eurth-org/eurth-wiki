@@ -1,36 +1,76 @@
 ---
 // The guide: Orioni's "Eurth country setup" tutorial from IIWiki (docs/sandbox-7.wiki),
 // rewritten for the web with his permission. The steps, their order and the wikitext are the
-// tutorial's; the snippets come from the same code the creator uses, so they can't drift apart.
-// GuidePage lays it out (the head, the text with "On this page" beside it, what to do next);
-// the pictures are drawn at build time by Wiki's own code, so they show what the creator makes.
+// tutorial's. GuidePage lays it out; this file shows each step instead of only telling it:
+//   - pictures drawn at build time by Wiki's own code (src/wiki/art.ts): a whole country page
+//     with its parts numbered, and a before and an after for the steps that have one;
+//   - snippets from the same code the creator uses, written for the name the reader types
+//     (src/ui/pages), each with a button to copy it;
+//   - links everywhere: to the glossary for each word, to the creator's own sections for each
+//     part of the infobox, to the examples for a finished page.
 import { encodeState } from '@eurth/style';
-import { ref, wikipedia } from '@eurth/style/build';
+import { launchedTools, ref, wikipedia } from '@eurth/style/build';
+import Fa from '@eurth/style/components/Fa.astro';
 import Figure from '@eurth/style/components/Figure.astro';
 import GuidePage from '@eurth/style/components/GuidePage.astro';
 import Note from '@eurth/style/components/Note.astro';
+import {
+  faArrowRight,
+  faBookOpen,
+  faBoxArchive,
+  faCompass,
+  faEyeSlash,
+  faFileLines,
+  faFlag,
+  faFlagCheckered,
+  faFlask,
+  faFolderOpen,
+  faListUl,
+  faPenRuler,
+  faWandMagicSparkles,
+} from '@fortawesome/free-solid-svg-icons';
 import { site } from '../../eurth.config.mjs';
 import mark from '../assets/mark.svg?raw';
-import { infoboxArt, pictureOf, wikitextArt } from '../wiki/art';
+import Checklist from '../ui/pages/Checklist.svelte';
+import Heading from '../ui/pages/Heading.astro';
+import NationName from '../ui/pages/NationName.svelte';
+import Snippet from '../ui/pages/Snippet.svelte';
+import { PAGE_PARTS, categoryArt, flagListArt, infoboxArt, linksArt, pageArt, pictureOf, wikitextArt } from '../wiki/art';
 import { GROUPS, fieldsOf } from '../wiki/fields';
+import { GUIDE_SECTIONS } from '../wiki/guide';
+import { GROUP_ICONS, SECTION_ICONS } from '../wiki/icons';
 import { describe, infoboxWikitext } from '../wiki/infobox';
 import { LINK_VERSION, clean, compact, type Country } from '../wiki/model';
-import { SECTIONS, imageLink } from '../wiki/page';
-import { steps } from '../wiki/setup';
+import { SECTIONS } from '../wiki/page';
 import { teland } from '../wiki/teland';
 
 const updated = '2026-12-23';
-const description = 'How to add a country to Eurth on IIWiki, step by step: the country page and its infobox, the flag, the flag shortcut, the category and the lists.';
-const picture = imageLink('Selunna harbour.jpg', 'The harbour of Selunna.');
-const todo = Object.fromEntries(steps(teland).map((step) => [step.id, step]));
-const prompt = (text: string) => text.replace(/^\(WIP\.\s*/, '').replace(/\)$/, '');
+const description = 'How to add a country to Eurth on IIWiki, step by step and with pictures: the country page and its infobox, the flag, the flag shortcut, the category and the lists.';
+const out = (href: string) => ref(href, site.host);
+const term = (id: string) => `/glossary/#${id}`;
+const open = (country: Country, at = '') => `/?d=${encodeState(compact(country), LINK_VERSION)}${at}`;
+// Eurth's other tools are only named once their own doors are open.
+const tools = Object.fromEntries(launchedTools().map((tool) => [tool.id, tool]));
+const flagTool = tools.flag;
+const armsTool = tools.arms;
 
-// The pictures: Teland's infobox in full and in brief, a three-field country, and the lines
-// of wikitext that draw the first rows.
+// The five steps, for the route at the top and the boxes to tick at the end.
+const route = [
+  { id: 'page', icon: faFileLines, label: 'The page', does: 'Create the country page' },
+  { id: 'flags', icon: faFlag, label: 'The flags', does: 'Upload the flag, the arms and the map' },
+  { id: 'shortcut', icon: faWandMagicSparkles, label: 'The shortcut', does: 'Create the flag shortcut' },
+  { id: 'category', icon: faFolderOpen, label: 'The category', does: 'Create the country category' },
+  { id: 'lists', icon: faListUl, label: 'The lists', does: 'Add the country to the lists' },
+];
+
+// The pictures. Teland is the guide's example throughout.
 const small: Country = clean({ common_name: 'Teland', conventional_long_name: 'Republic of Teland', capital: 'Selunna', population_estimate: '48,200,000' });
-const open = (country: Country) => `/?d=${encodeState(compact(country), LINK_VERSION)}`;
 const head = pictureOf(infoboxArt(teland), `The infobox of Teland, as the wiki draws it. ${describe(teland)}`);
-const full = pictureOf(infoboxArt(teland, 4), 'The top of Teland\'s infobox: the title, the flag, then the capital, the demonym, the government and the legislature, a row each.');
+const anatomy = pictureOf(
+  pageArt(teland),
+  `A country page, drawn as a diagram with its parts numbered: ${PAGE_PARTS.map((part, i) => `${i + 1} ${part.toLowerCase()}`).join(', ')}. The infobox sits at the top right; the notice and the opening beside it; the sections below, with a row of five pictures under Geography; then the references, the navbox and the category at the foot.`,
+);
+const full = pictureOf(infoboxArt(teland, 4), "The top of Teland's infobox: the title, the flag, then the capital, the demonym, the government and the legislature, a row each.");
 const long = pictureOf(infoboxArt(teland), `Teland's infobox with seven rows, from the capital to the currency. ${describe(teland)}`);
 const short = pictureOf(infoboxArt(small), `An infobox with a title, a flag and two rows. ${describe(small)}`);
 const lines = infoboxWikitext(teland)
@@ -38,191 +78,531 @@ const lines = infoboxWikitext(teland)
   .filter((line) => /^\{\{|^\| (conventional_long_name|common_name|capital|demonym|government_type|legislature) /.test(line))
   .map((line) => line.replace(/\s+=\s+/, ' = '));
 const typed = pictureOf(wikitextArt([...lines, '}}'].join('\n'), 44), `Wikitext: the infobox template opens with two curly brackets, then one line for each parameter, such as ${lines[1] ?? ''}.`);
-const sections = [
-  { id: 'before', label: 'Before you begin' },
-  { id: 'page', label: '1. Create the country page' },
-  { id: 'flags', label: '2. Add the flags' },
-  { id: 'shortcut', label: '3. Create the flag shortcut' },
-  { id: 'category', label: '4. Create the category' },
-  { id: 'lists', label: '5. Add it to the lists' },
-  { id: 'house-style', label: 'House style' },
-  { id: 'removing', label: 'Removing a country' },
-  { id: 'sources', label: 'Sources' },
+const before = pictureOf(infoboxArt(teland, 2, '', { redlink: true }), 'Teland\'s infobox before the flag is uploaded: where the flag belongs there is a red link that reads "Flag of Teland.png".');
+const after = pictureOf(infoboxArt(teland, 2), "The same infobox once the flag is uploaded: a flag of three bands with a disc at its centre sits where the red link was.");
+const flagTyped = pictureOf(wikitextArt('{{flag|Teland}}', 22), 'Wikitext: the word flag and the name Teland, with a pipe between them, in double curly brackets.');
+const flagDrawn = pictureOf(flagListArt([{ name: 'Teland', look: 'bands' }]), 'What it draws: a miniature flag of Teland, and beside it the name Teland as a link.');
+const category = pictureOf(
+  categoryArt('Teland', ['Teland', 'Selunna', 'History of Teland', 'Telandic language', 'Politics of Teland', 'Telandic cuisine']),
+  'The category page of Teland: under "Pages in this category" six links, from Teland and Selunna to Telandic cuisine, and under "Media in this category" the flag and the arms.',
+);
+const categoryTyped = pictureOf(wikitextArt("…the last line of the page.\n\n[[Category:Teland]]", 30), 'Wikitext: the end of a page, and under it the category line, Category:Teland in double square brackets.');
+const listTyped = pictureOf(wikitextArt('* {{flag|Calderwyn}}\n* {{flag|Hesperwick}}\n* {{flag|Teland}}\n* {{flag|Vantmoor}}', 30), 'Wikitext: a list of four lines, each a star and the flag shortcut of a country, in alphabetical order.');
+const listed = pictureOf(
+  flagListArt(
+    [
+      { name: 'Calderwyn', look: 'cross' },
+      { name: 'Hesperwick', look: 'disc' },
+      { name: 'Teland', look: 'bands' },
+      { name: 'Vantmoor', look: 'canton' },
+    ],
+    'Teland',
+  ),
+  'A list of four countries in alphabetical order, each with its miniature flag: Calderwyn, Hesperwick, Teland in bold, and Vantmoor.',
+);
+const pictureGood = pictureOf(wikitextArt('[[File:Selunna harbour.jpg\n  |250px|thumb|right\n  |The harbour of Selunna.]]', 30), 'Wikitext: a picture link with a width of 250 pixels, the word thumb, a side and a caption.');
+const pictureBad = pictureOf(wikitextArt('[[File:Selunna harbour.jpg\n  |600px|frameless|center\n  |upright=1.4|border]]', 30), 'Wikitext: a picture link with five options of its own, among them frameless, center and upright.');
+const linkOnce = pictureOf(linksArt(false), 'A section called Economy, drawn as grey lines of text. One word in it is blue: a single link.');
+const linkEvery = pictureOf(linksArt(true), 'The same section with more than half of its words in blue: links everywhere, and nothing stands out.');
+
+// What each section of the page wants to know, in three questions. The whole list of the
+// tutorial's questions is in the page skeleton the creator writes.
+const asks: Record<string, string[]> = {
+  Etymology: ['Where does the name come from?', 'How is it pronounced?', 'What do other languages call it?'],
+  Geography: ['Where is it on the map of Eurth?', 'Which mountains, rivers and seasons matter?', 'Where do people live, and why there?'],
+  History: ['How did the country come to be?', 'What was it before?', 'Which events made it what it is today?'],
+  Politics: ['Who rules, how, and for how long?', 'Who makes the laws, and who judges?', 'Which allies and which clubs?'],
+  Economy: ['What does it make, sell and buy?', 'What is the money called?', 'How do people and goods get around?'],
+  Demographics: ['Who lives there?', 'What do they speak and believe?', 'How are schools and doctors?'],
+  Culture: ['What do people eat, read and sing?', 'Which sports and which holidays?', 'What do the neighbours say about them?'],
+};
+const partLinks = ['infobox', 'notice', 'lead', 'heading', 'gallery', 'reference', 'navbox', 'category'];
+const partNotes = [
+  'The facts at a glance, top right.',
+  'Says the page is still being written.',
+  'One sentence on what and where, then three short paragraphs.',
+  'Seven of them, each with questions to answer.',
+  'Five pictures under Geography.',
+  'Where your facts come from.',
+  'Ties the page to the rest of Eurth. Live pages only.',
+  'Files the page among your own. Live pages only.',
 ];
 ---
 
-<GuidePage
-  site={site}
-  title="How to add a country to Eurth on IIWiki"
-  description={description}
-  updated={updated}
-  sections={sections}
-  next={{ label: 'Open the creator' }}
->
+<GuidePage site={site} title="How to add a country to Eurth on IIWiki" description={description} updated={updated} sections={[...GUIDE_SECTIONS]} next={{ label: 'Open the creator' }}>
   <!-- Wiki's own mark in front of its name: a wiki page whose infobox carries the Eurth yurt. -->
   <Fragment slot="mark" set:html={mark} />
   <Fragment slot="lead">
-    Five steps take a new nation from nothing to a page that sits properly in Eurth's lore: the country page, the flag, the flag shortcut, the category and the
-    lists. This is the Eurth country setup tutorial, with the <a href="/">creator</a> doing the typing.
+    Five steps take a new nation from nothing to a page that sits properly in Eurth's lore. This is the Eurth country setup tutorial, with pictures, and with the
+    <a href="/">creator</a> doing the typing.
   </Fragment>
-  <img slot="art" {...head} />
+  <a slot="art" href={open(teland)}><img {...head} /></a>
 
-  <h2 id="before">Before you begin</h2>
-  <p>
-    If wikis are new to you, read the wiki's manual of style and skim the help pages of
-    <a href={ref('https://www.mediawiki.org/wiki/Help:Contents', site.host)}>MediaWiki</a>, the software IIWiki runs on, and of
-    <a href={ref('https://commons.wikimedia.org/wiki/Help:Contents', site.host)}>Wikimedia Commons</a>, for how images work. Ten minutes there saves an evening
-    later.
-  </p>
-  <p>
-    Then draft in your <a href="/glossary/#sandbox">sandbox</a>, a page under your own user name. While the page is a draft, leave off the footer
-    <a href="/glossary/#navbox">navboxes</a> and the <a href="/glossary/#category">category</a>: both file a page where readers browse, and a draft doesn't belong
-    there yet. The creator's "For my sandbox" output leaves them out; "For the live page" puts them back.
-  </p>
+  <NationName client:load />
 
-  <h2 id="page">1. Create the country page</h2>
-  <p>
-    A country page opens with the <a href="/glossary/#infobox">infobox</a>, the panel on the right with the flag and the facts. Eurth uses the standard
-    <span class="eu-data">Infobox country</span> <a href="/glossary/#template">template</a> that IIWiki provides. You write a list of
-    <a href="/glossary/#parameter">parameters</a>, one per line, and the wiki draws the box.
-  </p>
-  <p>The template is long, but it comes in eight parts, and no part is compulsory:</p>
-  <ul>
+  <ol class="route" aria-label="The five steps">
     {
-      GROUPS.map((group) => (
+      route.map((step, i) => (
         <li>
-          <b>{group.label}:</b> {group.help}{' '}
-          <span class="eu-muted">
-            ({fieldsOf(group.id)
-              .filter((f) => !f.more)
-              .slice(0, 4)
-              .map((f) => f.label.toLowerCase())
-              .join(', ')}
-            {fieldsOf(group.id).length > 4 ? ' and more' : ''})
+          <a href={`#${step.id}`}>
+            <span class="disc">
+              <Fa icon={step.icon} />
+            </span>
+            <span class="eu-kicker">Step {i + 1}</span>
+            <b>{step.label}</b>
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+
+  <Heading id="before" icon={faCompass}>Before you begin</Heading>
+  <ul class="cards three">
+    <li class="eu-card eu-card--outline">
+      <b><Fa icon={faBookOpen} /> Skim the manuals</b>
+      <span>
+        Ten minutes with the help pages of <a href={out('https://www.mediawiki.org/wiki/Help:Contents')}>MediaWiki</a>, the software IIWiki runs on, and of
+        <a href={out('https://commons.wikimedia.org/wiki/Help:Contents')}>Wikimedia Commons</a> saves an evening later.
+      </span>
+    </li>
+    <li class="eu-card eu-card--outline">
+      <b><Fa icon={faFlask} /> Draft in your sandbox</b>
+      <span>A <a href={term('sandbox')}>sandbox</a> is a page under your own user name. Break things there; nobody minds.</span>
+    </li>
+    <li class="eu-card eu-card--outline">
+      <b><Fa icon={faEyeSlash} /> Keep drafts out of the lists</b>
+      <span>
+        Leave off the <a href={term('navbox')}>navboxes</a> and the <a href={term('category')}>category</a> until the page is real. The creator's
+        <a href="/#page">"For my sandbox"</a> does that for you.
+      </span>
+    </li>
+  </ul>
+
+  <Heading id="page" icon={faFileLines} step={1}>Create the country page</Heading>
+  <p>
+    A country page has eight parts, always in the same order. Learn the picture once and every nation's page on the wiki reads like a map you already know.
+  </p>
+  <Figure>
+    <img {...anatomy} loading="lazy" />
+    <Fragment slot="caption">A country page from top to bottom. The numbers are explained below; each word leads to the <a href="/glossary/">glossary</a>.</Fragment>
+  </Figure>
+  <ol class="legend">
+    {
+      PAGE_PARTS.map((part, i) => (
+        <li>
+          <span class="eu-step" aria-hidden="true">
+            {i + 1}
+          </span>
+          <span>
+            <a href={term(partLinks[i]!)}>{part}</a> <span class="eu-muted">{partNotes[i]}</span>
           </span>
         </li>
       ))
+    }
+  </ol>
+
+  <h3>The infobox, in eight parts</h3>
+  <p>
+    The <a href={term('infobox')}>infobox</a> is one <a href={term('template')}>template</a> with a long list of <a href={term('parameter')}>parameters</a>, one to a
+    line. Long, but it comes in eight parts and none is compulsory. Pick one to fill in:
+  </p>
+  <ul class="cards two">
+    {
+      GROUPS.map((group, g) => {
+        const fields = fieldsOf(group.id);
+        return (
+          <li>
+            <a class="eu-card eu-card--outline part" href={`/#${group.id}`}>
+              <b>
+                <span class="eu-step" aria-hidden="true">
+                  {g + 1}
+                </span>
+                <Fa icon={GROUP_ICONS[group.id]} /> {group.label}
+              </b>
+              <span class="eu-muted">
+                {fields
+                  .filter((f) => !f.more)
+                  .slice(0, 3)
+                  .map((f) => f.label.toLowerCase())
+                  .join(', ')}
+                {fields.length > 3 ? ' and more' : ''}
+              </span>
+              <span class="go">
+                <span class="eu-data">{fields.length}</span> fields <Fa icon={faArrowRight} />
+              </span>
+            </a>
+          </li>
+        );
+      })
     }
   </ul>
   <div class="eu-figures">
     <Figure caption="What you type: one parameter a line, each starting with a pipe.">
       <img {...typed} loading="lazy" />
     </Figure>
-    <Figure caption="What the wiki draws from it: the same facts as rows of the infobox.">
+    <Figure caption="What the wiki draws from it: the same facts as rows.">
       <a href={open(teland)}><img {...full} loading="lazy" /></a>
     </Figure>
   </div>
-  <p>
-    Fill in what you know. An empty line draws no row, so a short infobox looks finished, not broken. Three habits from the tutorial are worth keeping: mottoes
-    and anthems go in inverted commas, the native name goes in italics, and when the largest city is the capital you write the word
-    <span class="eu-data">capital</span> instead of repeating the name. The creator does all three for you.
-  </p>
   <div class="eu-figures">
-    <Figure caption="Three fields filled in: a name, a capital and a population. Nothing looks missing." verdict="good" verdictLabel="Enough.">
+    <Figure caption="Three fields: a name, a capital and a population. Nothing looks missing." verdict="good" verdictLabel="Enough.">
       <a href={open(small)}><img {...short} loading="lazy" /></a>
     </Figure>
-    <Figure caption="Teland with every part of the form in use. Each row is one line of wikitext.">
+    <Figure caption="Every part of the form in use. Each row is one line of wikitext." verdict="good" verdictLabel="Also fine.">
       <a href={open(teland)}><img {...long} loading="lazy" /></a>
     </Figure>
   </div>
-  <Note>The infoboxes on this page open in the creator, so you can change them and see for yourself.</Note>
+  <Note>
+    An empty line draws no row, so a short infobox looks finished, not broken. Three habits the creator keeps for you: mottoes and anthems in inverted commas, the
+    native name in italics, and the word <span class="eu-data">capital</span> where the largest city is the capital. Every infobox on this page opens in the
+    creator: click one and change it.
+  </Note>
+
+  <h3>The opening, in three paragraphs</h3>
   <p>
-    Under the infobox comes an "under construction" notice, then the opening. Its first sentence says what the country is and where: the name in bold, the
-    official name, the continent, Eurth, and the neighbours on each side. Three short paragraphs follow:
+    Under the <a href={term('notice')}>notice</a> comes the <a href={term('lead')}>opening</a>. Its first sentence says what the country is and where: the name in
+    bold, the official name, the continent, and the neighbours on each side. Then:
   </p>
-  <ol>
-    <li>Name, location, borders, rough population and size, the capital.</li>
-    <li>The political system, the history in one sentence, how it leads to the present in one more, and the head of state.</li>
-    <li>The economy in two sentences and international relations in one.</li>
+  <ol class="cards three plain">
+    <li class="eu-card eu-card--outline"><b>Where and how big</b><span>Name, location, borders, rough population and size, the capital.</span></li>
+    <li class="eu-card eu-card--outline"><b>Who rules, and since when</b><span>The political system, the history in two sentences, the head of state.</span></li>
+    <li class="eu-card eu-card--outline"><b>Money and friends</b><span>The economy in two sentences and international relations in one.</span></li>
   </ol>
-  <p>After the opening, the page has seven sections, in this order. Each asks a few questions; answer the ones that matter for your nation.</p>
-  <dl>
+
+  <h3>Seven sections, a few questions each</h3>
+  <p>
+    After the opening the page has seven <a href={term('heading')}>headings</a>, in this order. The creator's <a href={term('skeleton')}>page skeleton</a> puts every
+    one in place with the tutorial's full list of questions under it; answer the ones that matter for your nation.
+  </p>
+  <ul class="cards two">
     {
-      SECTIONS.map((s) => (
-        <>
-          <dt>{s.title}</dt>
-          <dd>{prompt(s.prompt)}</dd>
-        </>
+      SECTIONS.map((section) => (
+        <li class="eu-card eu-card--outline">
+          <b>
+            <Fa icon={SECTION_ICONS[section.title] ?? faFileLines} /> {section.title}
+          </b>
+          <ul class="asks">{(asks[section.title] ?? [section.prompt]).map((ask) => <li>{ask}</li>)}</ul>
+        </li>
       ))
     }
-  </dl>
+  </ul>
   <p>
-    Geography comes with a small gallery of five pictures to swap for your own, and Politics with a pair of portraits for the head of state and the head of
-    government. The page ends with its references. The creator's page skeleton has all of it in place, with the questions under each heading as text to replace.
+    Geography comes with a <a href={term('gallery')}>gallery</a> of five pictures to swap for your own, Politics with a pair of portraits, and the page ends with its
+    <a href={term('reference')}>references</a>. To see all of it at once, open <a href="/examples/#calderwyn">Calderwyn</a> from the examples and press "Copy whole
+    page".
   </p>
 
-  <h2 id="flags">2. Add the flags</h2>
+  <Heading id="flags" icon={faFlag} step={2}>Add the flags</Heading>
   <p>
-    Once the page is saved, the infobox shows a red link where the flag should be. The link is named after your country:
-    <span class="eu-data">Flag of Teland.png</span>, and likewise for the coat of arms and the map.
+    Save the page and the infobox shows a <a href={term('red-link')}>red link</a> where the flag should be. That is not an error. It is the wiki holding the door
+    open: the link is named after your country, <Snippet client:idle kind="file" />, and clicking it opens the uploader with that name already typed.
   </p>
+  <div class="eu-figures">
+    <Figure caption="Before: a red link with the file name the wiki is waiting for.">
+      <img {...before} loading="lazy" />
+    </Figure>
+    <Figure caption="After: upload a file under exactly that name and the flag appears." verdict="good" verdictLabel="Done.">
+      <img {...after} loading="lazy" />
+    </Figure>
+  </div>
   <ol>
-    <li>Click the red link. It opens the image uploader with the right file name already set.</li>
-    <li>Upload a PNG or an SVG: they make the prettiest images.</li>
-    <li>Before you save, add the image to your country's category, so everything about your nation stays in one place. Put this line in the image's description:</li>
+    <li>Click the red link.</li>
+    <li>Choose a PNG or an SVG: they make the prettiest images. Do the same for the coat of arms and the map.</li>
+    <li>Before you save, put the image in your country's category, with this line in its description:</li>
   </ol>
-  <pre class="eu-data eu-scroll" tabindex="0" aria-label="The category line for an image">{todo.flags?.wikitext}</pre>
-  <p>
-    To change the flag later, open the image's page and choose "Upload a new version of this file". Every page that shows the flag follows by itself. If your flag
-    comes from a nation profile, the creator hands it to you under the name the infobox asks for.
-  </p>
+  <Snippet client:idle kind="flags" label="The category line for an image" />
+  <Note>
+    {
+      flagTool && armsTool ? (
+        <>
+          No flag yet? <a href={flagTool.url}>{flagTool.name}</a> draws one, and <a href={armsTool.url}>{armsTool.name}</a> a coat of arms. Save them in your
+          nation's profile file, load it in the creator, and it hands both back under the names the infobox asks for.
+        </>
+      ) : (
+        <>If your flag comes from a nation profile file, the creator hands it back under the name the infobox asks for.</>
+      )
+    }
+    To change a flag later, open its page on the wiki and choose "Upload a new version of this file": every page that shows it follows.
+  </Note>
 
-  <h2 id="shortcut">3. Create the country-flag shortcut</h2>
-  <p>Lists across the wiki show a miniature flag beside each country's name. A small template of your own makes that work for yours.</p>
+  <Heading id="shortcut" icon={faWandMagicSparkles} step={3}>Create the flag shortcut</Heading>
+  <p>
+    Lists across the wiki show a miniature flag beside each country's name. A small template of your own, the
+    <a href={term('flag-shortcut')}>flag shortcut</a>, teaches the wiki yours.
+  </p>
   <ol>
-    <li>Create the page <span class="eu-data">{todo.shortcut?.page}</span>, with your country's name in place of Teland.</li>
-    <li>Paste this, with your own name and flag file:</li>
+    <li>Create the page <Snippet client:idle kind="shortcut" part="page" />.</li>
+    <li>Paste this:</li>
   </ol>
-  <pre class="eu-data eu-scroll" tabindex="0" aria-label="The country data template">{todo.shortcut?.wikitext}</pre>
+  <Snippet client:idle kind="shortcut" label="The country data template" />
   <ol start="3">
-    <li>Press "Show preview" to test it, and "Save changes" when it looks right. If it doesn't, ask: someone on the wiki has seen the same thing before.</li>
+    <li>
+      Press <a href={term('show-preview')}>"Show preview"</a> to test it, and "Save changes" when it looks right. If it doesn't, ask: someone on the wiki has seen the
+      same thing before.
+    </li>
   </ol>
-  <p>From then on, this shows your flag and your country's name wherever you write it:</p>
-  <pre class="eu-data eu-scroll" tabindex="0" aria-label="The flag shortcode">{todo.flag?.wikitext}</pre>
+  <p>From then on, seven characters and your name draw your flag anywhere:</p>
+  <Snippet client:idle kind="flag" label="The flag shortcode" />
+  <div class="eu-figures">
+    <Figure caption="What you type, wherever you want the flag.">
+      <img {...flagTyped} loading="lazy" />
+    </Figure>
+    <Figure caption="What every reader sees.">
+      <img {...flagDrawn} loading="lazy" />
+    </Figure>
+  </div>
 
-  <h2 id="category">4. Create the country category</h2>
-  <p>Create the page <span class="eu-data">{todo.category?.page}</span> and save it with these two lines. They point the category at your country page and file it among the countries of Eurth.</p>
-  <pre class="eu-data eu-scroll" tabindex="0" aria-label="The category page">{todo.category?.wikitext}</pre>
-
-  <h2 id="lists">5. Add the country to the lists</h2>
+  <Heading id="category" icon={faFolderOpen} step={4}>Create the country category</Heading>
   <p>
-    Eurth keeps lists of its nations, gathered in <span class="eu-data">{todo.lists?.page}</span>. Add your country to the common ones. Respect each list's own rules
-    and keep it sorted: most are in alphabetical order.
+    One <a href={term('category')}>category</a> keeps everything about your nation in one place: its pages, its flag, its map. Create the page
+    <Snippet client:idle kind="category" part="page" /> and save it with these two lines. The first points at your country page; the second files the category among
+    the countries of Eurth.
   </p>
+  <Snippet client:idle kind="category" label="The category page" />
+  <div class="eu-figures">
+    <Figure caption="The line at the foot of each of your pages, and in the description of each picture.">
+      <img {...categoryTyped} loading="lazy" />
+    </Figure>
+    <Figure caption="The category a few months on. Everything that carries the line shows up here by itself.">
+      <img {...category} loading="lazy" />
+    </Figure>
+  </div>
 
-  <h2 id="house-style">House style</h2>
+  <Heading id="lists" icon={faListUl} step={5}>Add the country to the lists</Heading>
+  <p>
+    Eurth keeps <a href={term('lists')}>lists</a> of its nations, gathered in <span class="eu-data">Category:Lists of Eurth</span>. Add yours to the common ones,
+    with the flag shortcut from step 3. Respect each list's own rules and keep it sorted: most are in alphabetical order.
+  </p>
+  <div class="eu-figures">
+    <Figure caption="One line in the list's wikitext, between its neighbours.">
+      <img {...listTyped} loading="lazy" />
+    </Figure>
+    <Figure caption="Your line goes where the alphabet puts it, not at the bottom." verdict="good" verdictLabel="Sorted.">
+      <img {...listed} loading="lazy" />
+    </Figure>
+  </div>
+
+  <Heading id="done" icon={faFlagCheckered}>Tick it off</Heading>
+  <p>Five ticks and your nation is on the map.</p>
+  <Checklist client:idle steps={route.map((step) => ({ id: step.id, label: step.does }))} />
+
+  <Heading id="house-style" icon={faPenRuler}>House style</Heading>
   <p>Two conventions keep Eurth's pages consistent, and both save you trouble.</p>
-  <p><b>Pictures.</b> In the text, write every picture the same way, on the left or the right. Other sizes and options tend not to work on IIWiki.</p>
-  <pre class="eu-data eu-scroll" tabindex="0" aria-label="An image in wikitext">{picture}</pre>
+  <h3>One way to write a picture</h3>
   <p>
-    <b>Links.</b> Put a <a href="/glossary/#wikilink">link</a> on the first mention of a page in each section, and not again in that section. A reader who jumps
-    straight to Economy still finds the link to your capital there, and nobody wades through blue text.
+    In the text, write every picture as a <a href={term('thumbnail')}>thumbnail</a>, on the left or the right. Other sizes and options tend not to work on IIWiki.
   </p>
+  <div class="eu-figures">
+    <Figure caption="A width, thumb, a side, a caption." verdict="good">
+      <img {...pictureGood} loading="lazy" />
+    </Figure>
+    <Figure caption="Options that IIWiki tends to ignore or break on." verdict="bad">
+      <img {...pictureBad} loading="lazy" />
+    </Figure>
+  </div>
+  <Snippet client:idle kind="picture" label="A picture in wikitext" />
+  <h3>One link a section</h3>
+  <p>
+    Put a <a href={term('wikilink')}>link</a> on the first mention of a page in each section, and not again in that section. A reader who jumps straight to Economy
+    still finds the link to your capital there, and nobody wades through blue text.
+  </p>
+  <div class="eu-figures">
+    <Figure caption="The first mention is a link. The eye finds it." verdict="good">
+      <img {...linkOnce} loading="lazy" />
+    </Figure>
+    <Figure caption="Every mention is a link. A sea of blue, and nothing stands out." verdict="bad">
+      <img {...linkEvery} loading="lazy" />
+    </Figure>
+  </div>
 
-  <h2 id="removing">Removing a country</h2>
+  <Heading id="removing" icon={faBoxArchive}>Removing a country</Heading>
   <p>Nations retire. When one does, tidy up after it:</p>
   <ol>
-    <li>Remove the country from the common lists.</li>
-    <li>Use the wiki's "What links here" page to find any links that remain.</li>
+    <li>Remove the country from the common <a href={term('lists')}>lists</a>.</li>
+    <li>Use the wiki's <a href={term('what-links-here')}>"What links here"</a> page to find any links that remain.</li>
     <li>
       Change the parent of the country's category from <span class="eu-data">Countries (Eurth)</span> to <span class="eu-data">Retired countries (Eurth)</span>.
     </li>
   </ol>
   <p>The pages stay, as part of Eurth's history.</p>
 
-  <h2 id="sources">Sources</h2>
+  <Heading id="sources" icon={faBookOpen}>Sources</Heading>
   <ul>
     <li>
-      "Eurth country setup" by Orioni, a tutorial on <a href={ref('https://iiwiki.com/', site.host)}>IIWiki</a>, the wiki Eurth's members write on. This guide is that
-      tutorial, rewritten for the web with the author's permission.
+      "Eurth country setup" by Orioni, a tutorial on <a href={out('https://iiwiki.com/')}>IIWiki</a>, the wiki Eurth's members write on. This guide is that tutorial,
+      rewritten for the web with the author's permission.
     </li>
-    <li><a href={ref('https://www.mediawiki.org/wiki/Help:Contents', site.host)}>Help:Contents</a>, MediaWiki: how to edit a wiki page.</li>
-    <li><a href={ref('https://commons.wikimedia.org/wiki/Help:Contents', site.host)}>Help:Contents</a>, Wikimedia Commons: how images and their pages work.</li>
+    <li><a href={out('https://www.mediawiki.org/wiki/Help:Contents')}>Help:Contents</a>, MediaWiki: how to edit a wiki page.</li>
+    <li><a href={out('https://commons.wikimedia.org/wiki/Help:Contents')}>Help:Contents</a>, Wikimedia Commons: how images and their pages work.</li>
     <li><a href={wikipedia('Template:Infobox country', site.host)}>Template:Infobox country</a>, Wikipedia: every parameter of the infobox, with examples.</li>
   </ul>
 
   <Fragment slot="next">
-    Open the creator and let it type the country page for you, or start from one of the <a href="/examples/">examples</a>. If you don't have a nation yet,
-    <a href="https://eurth.org">Eurth</a> has a world with room for one.
+    Open the creator and let it type the country page for you, start from one of the <a href="/examples/">examples</a>, or look a word up in the
+    <a href="/glossary/">glossary</a>. If you don't have a nation yet, <a href="https://eurth.org">Eurth</a> has a world with room for one.
   </Fragment>
 </GuidePage>
+
+<style>
+  /* The five steps as a row of discs joined by a line. */
+  .route {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--space-2);
+    padding: 0;
+    list-style: none;
+  }
+
+  .route li {
+    position: relative;
+    margin: 0;
+  }
+
+  .route li + li::before {
+    content: '';
+    position: absolute;
+    top: var(--space-6);
+    right: 50%;
+    left: -50%;
+    height: 2px;
+    background: var(--line-strong);
+  }
+
+  .route a {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    padding-bottom: var(--space-2);
+    color: var(--ink);
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .route .disc {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--space-12);
+    height: var(--space-12);
+    border: 2px solid var(--line-strong);
+    border-radius: var(--radius-full);
+    background: var(--surface);
+    color: var(--accent-text);
+    font: var(--type-subtitle);
+    transition: transform 0.15s;
+  }
+
+  .route a:hover .disc {
+    border-color: var(--ink);
+    transform: translateY(-2px);
+  }
+
+  .route .eu-kicker {
+    color: var(--ink-muted);
+  }
+
+  /* Cards in a grid: the ways in, the parts of the infobox, the sections of the page. */
+  .cards {
+    display: grid;
+    gap: var(--space-3);
+    padding: 0;
+    list-style: none;
+  }
+
+  .cards.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cards.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cards > li {
+    margin: 0;
+  }
+
+  .cards .eu-card {
+    gap: var(--space-2);
+    height: 100%;
+    padding: var(--space-4);
+  }
+
+  .cards b {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .cards b :global(.eu-icon) {
+    flex: none;
+    color: var(--accent-text);
+  }
+
+  .cards.plain {
+    counter-reset: paragraph;
+  }
+
+  .cards.plain b::before {
+    content: counter(paragraph);
+    counter-increment: paragraph;
+    color: var(--ink-muted);
+    font: var(--type-data);
+  }
+
+  .part .go {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: auto;
+    color: var(--accent-text);
+    font: var(--type-label);
+  }
+
+  .asks {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding-left: var(--space-5);
+    color: var(--ink-muted);
+    font: var(--type-body-sm);
+  }
+
+  .asks li {
+    margin: 0;
+  }
+
+  /* The numbers of the page's picture, explained. */
+  .legend {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-4);
+    padding: 0;
+    list-style: none;
+  }
+
+  .legend li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  @media (max-width: 720px) {
+    .cards.two,
+    .cards.three,
+    .legend {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .route {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      row-gap: var(--space-4);
+    }
+
+    .route li + li::before {
+      display: none;
+    }
+  }
+</style>

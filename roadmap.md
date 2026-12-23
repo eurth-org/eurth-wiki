@@ -6,9 +6,9 @@ Three parts: what comes next, what each release added (newest first), and what's
 
 ## Where to pick up
 
-**23 December 2026.** Wiki is live at wiki.eurth.org: its door opened on 23 December 2026 at 00:00 in Brussels. Version 0.2.0 brings it up to the handbook of @eurth/style 1.18.0 (it was built on 1.2.0 and had not followed since): `npm run check`, `npm run build`, `npm test` (148 tests, the suite's "adopted" checks among them), `npm run axe` and `npm run smoke` all pass on @eurth/style 1.18.0 and @eurth/profile 1.1.1. Every green push to `main` now deploys to the live site, and the nightly run keeps the packages up to date.
+**23 December 2026.** Wiki is live at wiki.eurth.org: its door opened on 23 December 2026 at 00:00 in Brussels. Two releases followed Stijn's reviews that day. 0.2.0 brought the creator up to the handbook of @eurth/style 1.18.0. 0.3.0 rebuilt the three written pages (Guide, Glossary, Examples), which he found to be walls of text with no links, no icons and no fun. `npm run check`, `npm run build`, `npm test` (170 tests, the suite's "adopted" checks among them), `npm run axe` and `npm run smoke` all pass on @eurth/style 1.18.0 and @eurth/profile 1.1.1. Every green push to `main` deploys to the live site, and the nightly run keeps the packages up to date.
 
-The paste test still stands: on 15 November 2026 Stijn pasted the whole page of all four examples into a sandbox on IIWiki and each rendered fine. 0.2.0 changes how the wikitext is reached (sections, a bar, an Export card), not the wikitext itself; the tests that hold it to Sandbox 7 are untouched.
+The paste test still stands: on 15 November 2026 Stijn pasted the whole page of all four examples into a sandbox on IIWiki and each rendered fine. Neither release changes the wikitext; the tests that hold it to Sandbox 7 are untouched. The six starters of 0.3.0 (Republic, Kingdom and so on) use only parameters that test covered, but the starters themselves have not been pasted.
 
 On this machine Astro needs Homebrew's Node: put `/opt/homebrew/opt/node@26/bin` first on `PATH`. To look at the built site: `npx wrangler dev --port 8823`.
 
@@ -16,6 +16,7 @@ Waiting on others:
 
 - **Stijn, two answers** (see "Open questions").
 - **@eurth/style, a section bar.** Wiki's bar of links to the sections of its form (`src/ui/SectionNav.svelte`) is its own, because the suite has no part for one; Governmint has its own too. If the suite gets one, Wiki should use it and delete its own. Not yet asked for in eurth-org/eurth-style.
+- **@eurth/style, written pages with more in them.** `GlossaryPage` and `GalleryPage` take a term or a tile as plain text, so they can't carry an icon, a link inside a definition, or a line that says where a word is used. Wiki's Glossary and Examples are therefore built from the suite's smaller parts (`Page`, `PageHead`, `NextStep`, the `eu-terms`, `eu-term` and `eu-gallery` classes). If the layouts learn those three things, Wiki should go back to them. Not yet asked for in eurth-org/eurth-style.
 - **@eurth/profile, new fields for the `wiki` section.** Wiki keeps five everyday details there that the schema doesn't describe yet: `callingCode`, `timeZone`, `utcOffset`, `internetDomain` and `dateFormat`, each a text of at most 80 characters. The profile keeps unknown keys, so this works today. Asked for on 16 November 2026 in [eurth-org/eurth-profile#3](https://github.com/eurth-org/eurth-profile/issues/3): a minor release there, and nothing in Wiki has to change when it lands.
 
 ## Open questions
@@ -29,6 +30,19 @@ Waiting on others:
 - **Languages as links:** official languages go out as plain text. Sandbox 7 doesn't say whether to link them.
 - **More than two leaders and events:** the form has two of each, as Sandbox 7 does; the template takes more.
 - **Search in the section bar:** Governmint's bar finds a setting by its name. With 109 fields, Wiki's could too.
+
+## 23 December 2026: 0.3.0
+
+The three written pages, rebuilt after Stijn's second review of the day ([feedback log](docs/feedback-log.md), row 8): "Just walls and walls of text. No interlinks. No icons. Wiki editing is boring, this tool should make it more fun; it doesn't."
+
+- **The Guide is yours:** a box at the top takes your country's name (or invents one), and every snippet below rewrites itself for it, each with a Copy button. Nothing is stored; the name lives as long as the page is open.
+- **The Guide in pictures:** five numbered steps with icons and a strip that jumps between them; a drawing of a whole country page with its eight parts numbered; the infobox as eight cards that each open their section of the creator; the seven sections of a page as cards with three questions each; the red link before the flag is uploaded and the flag after; what you type beside what the reader sees for the flag shortcut, the category and the lists; good and bad examples of the two house rules.
+- **A checklist:** the five steps as boxes to tick, each with a link back to its step, and a word of welcome at the fifth.
+- **The Glossary is woven:** 31 words where 19 stood, in four groups (the parts of a page, the signs of wikitext, where the work happens, the facts in the box), each with an icon and a picture. Definitions link to each other the way a wiki does, and every word says where it matters: the step of the Guide that uses it, and the field or section of the creator that asks for it. A search box narrows the list as you type.
+- **Examples you can use at once:** each of the four countries shows its facts with icons, lets you peek at its wikitext, and has "Copy infobox" and "Copy whole page" beside "Open in the creator".
+- **Start from a kind of state:** six starters (Republic, Kingdom, Federation, Principality, Commonwealth, Grand Duchy) with the government, the offices and the parliament filled in, each under a flag of its own, and the cursor waiting in the name. A seventh tile rolls the dice.
+- **Links into the creator:** `/#politics` opens a section, `/#f-capital` puts the cursor in a field (opening "more fields" if it hides there), and `/#random` invents a country. The Guide, the Glossary and the Examples all use them.
+- **Tests for the links:** every link between the pages of the built site is held to a section, a word or a field that exists, and every word of the glossary to a picture, an icon and somewhere to go.
 
 ## 23 December 2026: 0.2.0
 

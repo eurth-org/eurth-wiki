@@ -18,7 +18,7 @@ const MOTTOES = ['Steady against the tide', 'By tide and by lantern', 'Onward, p
 const COINS = ['mark', 'crown', 'florin', 'thaler', 'lira', 'shilling', 'ducat', 'pound'];
 
 /** The kinds of state, each with the government, offices and parliament that usually go with it. */
-const KINDS = [
+export const KINDS = [
   { type: 'Republic', government: 'Parliamentary republic', head: 'President', chief: 'Prime Minister', house: 'National Assembly', event: 'Republic declared' },
   { type: 'Kingdom', government: 'Parliamentary constitutional monarchy', head: 'Queen', chief: 'First Minister', house: 'The Moot', event: 'Crowns united' },
   { type: 'Federation', government: 'Federal presidential republic', head: 'President', chief: 'Chancellor', house: 'Federal Council', event: 'Federation founded' },

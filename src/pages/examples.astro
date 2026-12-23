@@ -1,50 +1,333 @@
 ---
-// Examples: finished countries, each a tile that opens in the creator. GalleryPage lays them
-// out; this file gives the tiles. The links are made at build time with the same code the
-// creator uses, so they can never drift apart, and each picture is that country's own infobox.
+// Examples: finished countries to open, look inside and copy from, and starters for the day
+// you have no country yet. Built from the suite's parts (PageHead, the eu-gallery tiles,
+// NextStep) around cards of Wiki's own, because an example here shows more than a tile holds:
+// its infobox as the wiki draws it, the wikitext behind it, and the buttons to take it away.
+// The links and the wikitext are made at build time with the same code the creator uses.
 import { svgDataUrl } from '@eurth/profile';
 import { encodeState } from '@eurth/style';
-import type { GalleryItem } from '@eurth/style/build';
-import GalleryPage from '@eurth/style/components/GalleryPage.astro';
+import Fa from '@eurth/style/components/Fa.astro';
+import NextStep from '@eurth/style/components/NextStep.astro';
+import Page from '@eurth/style/components/Page.astro';
+import PageHead from '@eurth/style/components/PageHead.astro';
+import { faArrowRight, faCity, faDice, faEarthEurope, faLandmark, faPeopleGroup, faShapes, faTableList } from '@fortawesome/free-solid-svg-icons';
 import { site } from '../../eurth.config.mjs';
 import mark from '../assets/mark.svg?raw';
-import { infoboxArt, pictureOf } from '../wiki/art';
+import CopyButton from '../ui/pages/CopyButton.svelte';
+import { infoboxArt, pictureOf, type FlagLook } from '../wiki/art';
 import { examples } from '../wiki/examples';
-import { describe, preview } from '../wiki/infobox';
-import { LINK_VERSION, compact } from '../wiki/model';
+import { describe, infoboxWikitext, preview } from '../wiki/infobox';
+import { LINK_VERSION, compact, type Country } from '../wiki/model';
+import { pageSkeleton } from '../wiki/page';
 import { pictures } from '../wiki/profile';
+import { starters } from '../wiki/starters';
 
-const items: GalleryItem[] = examples(site.url).map((example) => {
-  const state = compact(example.country);
-  const count = preview(example.country).rows.length;
+const title = 'Example country pages';
+const description = 'Four example countries to open, look inside and copy from, six kinds of state to start from, and the dice: every one opens in the creator with its wikitext ready.';
+const open = (country: Country, at = '') => {
+  const state = compact(country);
+  return `/${Object.keys(state).length ? `?d=${encodeState(state, LINK_VERSION)}` : ''}${at}`;
+};
+// A country without a flag of its own flies a stand-in of plain shapes, a different one each.
+const looks: Record<string, FlagLook> = { teland: 'bands', hesperwick: 'cross' };
+const PEEK = 9;
+
+const countries = examples(site.url).map((example) => {
+  const box = preview(example.country);
+  const wikitext = infoboxWikitext(example.country);
+  const lines = wikitext.split('\n');
+  const row = (param: string) => box.rows.find((r) => r.param === param)?.shown ?? '';
   return {
-    id: example.id,
-    name: example.name,
-    note: `${example.note} ${count === 0 ? 'An infobox with a title and nothing else yet.' : `${count} rows in the infobox.`}`,
-    href: Object.keys(state).length ? `/?d=${encodeState(state, LINK_VERSION)}` : '/',
-    // A profile's own flag flies in its infobox; Teland, typed in by hand, has the stand-in.
-    art: pictureOf(infoboxArt(example.country, 4, svgDataUrl(pictures(example.profile ?? null).flag)), `The infobox of ${example.name}. ${describe(example.country)}`),
+    ...example,
+    href: open(example.country),
+    art: pictureOf(
+      infoboxArt(example.country, 5, svgDataUrl(pictures(example.profile ?? null).flag), { look: looks[example.id] ?? 'bands' }),
+      `The infobox of ${example.name}. ${describe(example.country)}`,
+    ),
+    facts: [
+      { icon: faLandmark, label: 'Government', value: row('government_type') },
+      { icon: faCity, label: 'Capital', value: row('capital') },
+      { icon: faPeopleGroup, label: 'Population', value: row('population_estimate') },
+      { icon: faEarthEurope, label: 'Area', value: row('area_km2') },
+    ].filter((fact) => fact.value),
+    rows: box.rows.length,
+    wikitext,
+    peek: lines.slice(0, PEEK).join('\n'),
+    more: Math.max(0, lines.length - PEEK),
+    page: pageSkeleton(example.country),
   };
 });
+
+const kinds = starters().map((starter) => ({
+  ...starter,
+  // The cursor lands in the name: the one thing a starter leaves to you.
+  href: open(starter.country, '#f-common_name'),
+  art: pictureOf(
+    infoboxArt(starter.country, 3, '', { look: starter.look, title: `${starter.name} of …` }),
+    `An infobox for a ${starter.name.toLowerCase()} with no name yet. ${starter.country.government_type}; its legislature is the ${starter.country.legislature}.`,
+  ),
+}));
 ---
 
-<GalleryPage
-  site={site}
-  title="Example country pages"
-  description="Four example countries to start from, from a full infobox to a bare name: open one in the creator, change what you like and copy the wikitext."
-  kicker="Examples"
-  path="/examples/"
-  items={items}
-  go="Open in the creator"
-  next={{ label: 'Open the creator' }}
->
+<Page site={site} title={title} description={description} crumbs={[{ name: 'Examples', path: '/examples/' }]}>
   <!-- Wiki's own mark in front of its name: a wiki page whose infobox carries the Eurth yurt. -->
   <Fragment slot="mark" set:html={mark} />
-  <Fragment slot="lead">
-    Somewhere to start. Open one in the <a href="/">creator</a> and change what you like; the <a href="/guide/">guide</a> explains what each part of the page is for.
-  </Fragment>
-  <Fragment slot="next">
-    Calderwyn, Vantmoor and Hesperwick are read from nation profile files, exactly as your own would be. Teland was typed in by hand. All four are invented. Open
-    the creator with a blank form, or press Random there for a fifth.
-  </Fragment>
-</GalleryPage>
+  <PageHead site={site} kicker="Examples" title={title}>
+    <Fragment slot="lead">
+      Somewhere to start. Open a whole country and change what you like, peek at the wikitext behind it, or begin with a kind of state and give it a name. The
+      <a href="/guide/">guide</a> explains what each part is for.
+    </Fragment>
+  </PageHead>
+
+  <nav aria-label="On this page">
+    <ul class="ways">
+      <li>
+        <a class="eu-btn" href="#countries"><Fa icon={faTableList} /> Whole countries <span class="eu-count">{countries.length}</span></a>
+      </li>
+      <li>
+        <a class="eu-btn" href="#kinds"><Fa icon={faShapes} /> Kinds of state <span class="eu-count">{kinds.length}</span></a>
+      </li>
+      <li>
+        <a class="eu-btn" href="/#random" data-click="tumble"><Fa icon={faDice} /> Roll the dice</a>
+      </li>
+    </ul>
+  </nav>
+
+  <section class="eu-termgroup" aria-labelledby="countries-title" id="countries">
+    <h2 id="countries-title"><Fa icon={faTableList} /> Whole countries</h2>
+    <p class="eu-muted">All four are invented. Calderwyn, Vantmoor and Hesperwick are read from nation profile files, exactly as your own would be; Teland was typed in by hand.</p>
+    <ul class="examples">
+      {
+        countries.map((country) => (
+          <li class="example" id={country.id}>
+            <a class="eu-tile-art picture" href={country.href} aria-label={`Open ${country.name} in the creator`}>
+              <img {...country.art} loading="lazy" decoding="async" />
+            </a>
+            <div class="words">
+              <h3>{country.name}</h3>
+              <p>{country.note}</p>
+              <ul class="facts">
+                {country.facts.map((fact) => (
+                  <li>
+                    <Fa icon={fact.icon} label={`${fact.label}:`} /> {fact.value}
+                  </li>
+                ))}
+                <li>
+                  <Fa icon={faTableList} label="Infobox:" /> <span class="eu-data">{country.rows}</span> {country.rows === 1 ? 'row' : 'rows'}
+                </li>
+              </ul>
+              <details>
+                <summary>Peek at the wikitext</summary>
+                <pre class="eu-data eu-scroll" tabindex="0" aria-label={`The first lines of ${country.name}'s infobox, as wikitext`}>{country.peek}</pre>
+                {country.more > 0 && (
+                  <p class="eu-help">
+                    And <span class="eu-data">{country.more}</span> more lines. Each line is one <a href="/glossary/#parameter">parameter</a>.
+                  </p>
+                )}
+              </details>
+              <div class="actions">
+                <a class="eu-btn eu-btn--primary" href={country.href}>
+                  Open in the creator <Fa icon={faArrowRight} />
+                </a>
+                <CopyButton client:visible text={country.wikitext} label="Copy infobox" said={`${country.name}'s infobox is copied. Paste it into your sandbox.`} about={country.name} />
+                <CopyButton client:visible text={country.page} label="Copy whole page" said={`${country.name}'s whole page is copied, ready for a sandbox.`} about={country.name} />
+              </div>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="eu-termgroup" aria-labelledby="kinds-title" id="kinds">
+    <h2 id="kinds-title"><Fa icon={faShapes} /> Start from a kind of state</h2>
+    <p class="eu-muted">
+      No country yet? Pick how it is run. The government, the offices and the parliament are filled in, the cursor waits in the name, and the rest is yours.
+    </p>
+    <ul class="eu-gallery">
+      {
+        kinds.map((kind) => (
+          <li id={kind.id}>
+            <a class="eu-tile" href={kind.href}>
+              <div class="eu-tile-art">
+                <img {...kind.art} loading="lazy" decoding="async" />
+              </div>
+              <div class="eu-tile-words">
+                <h3>{kind.name}</h3>
+                <p>{kind.note}</p>
+                <span class="eu-tile-go">
+                  Name it <Fa icon={faArrowRight} />
+                </span>
+              </div>
+            </a>
+          </li>
+        ))
+      }
+      <li>
+        <a class="eu-tile dice" href="/#random">
+          <div class="eu-tile-art die">
+            <Fa icon={faDice} />
+          </div>
+          <div class="eu-tile-words">
+            <h3>Or let the dice decide</h3>
+            <p>A whole country invented on the spot: name, capital, rulers, money. Nobody has heard of it yet.</p>
+            <span class="eu-tile-go">
+              Roll one <Fa icon={faArrowRight} />
+            </span>
+          </div>
+        </a>
+      </li>
+    </ul>
+  </section>
+
+  <NextStep site={site} next={{ label: 'Open the creator' }}>
+    Or start with a blank form. If you have a nation profile file, load it under "Save &amp; share" and the creator fills in what the other Eurth tools already
+    know. New to wiki pages? The <a href="/guide/">guide</a> takes a country from sandbox to live in five steps.
+  </NextStep>
+</Page>
+
+<style>
+  .ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-8);
+    padding: 0;
+    list-style: none;
+  }
+
+  section {
+    scroll-margin-top: var(--space-4);
+  }
+
+  section > h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  section > h2 :global(.eu-icon) {
+    flex: none;
+    color: var(--accent-text);
+  }
+
+  /* A whole country: its infobox on one side, what it is and how to take it away on the other. */
+  .examples {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .example {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+    align-items: start;
+    gap: var(--space-4);
+    padding: var(--space-4);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+    scroll-margin-top: var(--space-4);
+  }
+
+  .example:target {
+    box-shadow: inset 0 0 0 2px var(--accent-text);
+  }
+
+  .picture {
+    display: block;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    transition: transform 0.15s;
+  }
+
+  .picture:hover {
+    transform: translateY(-2px);
+  }
+
+  .words {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  .words h3 {
+    font: var(--type-subtitle);
+  }
+
+  .facts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    font: var(--type-body-sm);
+    list-style: none;
+  }
+
+  .facts li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .facts :global(.eu-icon) {
+    flex: none;
+    width: var(--space-5);
+    color: var(--accent-text);
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    min-height: var(--size-target);
+    color: var(--accent-text);
+    font: var(--type-label);
+    cursor: pointer;
+  }
+
+  pre {
+    margin: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .die {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(4 * var(--size-target));
+    color: var(--accent-text);
+  }
+
+  .die :global(svg) {
+    width: auto;
+    height: var(--space-16);
+  }
+
+  @media (max-width: 1100px) {
+    .examples {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 560px) {
+    .example {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

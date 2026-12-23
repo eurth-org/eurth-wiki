@@ -17,23 +17,14 @@
   import {
     faAnglesDown,
     faAnglesUp,
-    faAsterisk,
-    faChartSimple,
     faCheck,
     faChevronDown,
     faChevronUp,
     faCopy,
-    faEarthEurope,
     faEye,
     faFileLines,
-    faFlag,
-    faLandmark,
-    faPeopleGroup,
     faRotateLeft,
-    faScroll,
-    faSignature,
     faWandMagicSparkles,
-    type IconDefinition,
   } from '@fortawesome/free-solid-svg-icons';
   import { svgDataUrl, type EurthProfile } from '@eurth/profile';
   import ProfileButtons from '@eurth/profile/ProfileButtons.svelte';
@@ -47,7 +38,8 @@
   import SaveShareCard from '@eurth/style/components/SaveShareCard.svelte';
   import Section from '@eurth/style/components/Section.svelte';
   import { onMount, tick } from 'svelte';
-  import { GROUPS, fieldsOf, type Field, type GroupId } from '../wiki/fields';
+  import { FIELD, GROUPS, fieldsOf, type Field, type GroupId } from '../wiki/fields';
+  import { GROUP_ICONS } from '../wiki/icons';
   import { autos, describe, infoboxWikitext, nameOf, preview } from '../wiki/infobox';
   import { markdown } from '../wiki/markdown';
   import { LINK_VERSION, clean, compact, defaults, isEmpty, parseNumber, type Country } from '../wiki/model';
@@ -59,17 +51,8 @@
   // Passed in by the page: browser code never imports eurth.config.mjs (see the note there).
   let { siteName, siteUrl, sample }: { siteName: string; siteUrl: string; sample: Record<string, string> } = $props();
 
-  /** Each section's icon: the same one in its heading and in the section bar. */
-  const ICONS: Record<GroupId, IconDefinition> = {
-    names: faSignature,
-    symbols: faFlag,
-    geography: faEarthEurope,
-    demographics: faPeopleGroup,
-    politics: faLandmark,
-    history: faScroll,
-    statistics: faChartSimple,
-    footnotes: faAsterisk,
-  };
+  /** Each section's icon: the same one in its heading, in the section bar and in the guide. */
+  const ICONS = GROUP_ICONS;
   const PAGE = 'page';
   const RESULT = 'result';
   const sections: NavSection[] = [
@@ -142,9 +125,37 @@
   onMount(() => {
     // A link is someone else's input: decodeState never throws, and clean() checks every value.
     const arrived = stateFromLocation();
+    // The guide, the glossary and the examples link straight to a section (#politics), to a
+    // field (#f-capital) or to the dice (#random). Read it now: the address loses it below.
+    const hash = decodeURIComponent(location.hash.slice(1));
     if (arrived) country = clean(arrived.value);
+    else if (hash === 'random') roll();
     ready = true;
+    if (hash && hash !== 'random') void arrive(hash);
+    // The same links, followed while the creator is already open. The dice never roll over work.
+    const follow = () => {
+      const next = decodeURIComponent(location.hash.slice(1));
+      if (next === 'random') {
+        if (!changed) roll();
+      } else if (next) void arrive(next);
+    };
+    addEventListener('hashchange', follow);
+    return () => removeEventListener('hashchange', follow);
   });
+
+  // Open the section a link asked for, and the rarer fields if the field is one of them; then
+  // go there, with the cursor in the field.
+  async function arrive(hash: string) {
+    const field = hash.startsWith('f-') ? FIELD[hash.slice(2)] : undefined;
+    const id = field ? field.group : hash;
+    if (!sections.some((section) => section.id === id)) return;
+    if (id in open) open[id] = true;
+    if (field?.more) moreOpen[id] = true;
+    await tick();
+    const place = field ? document.querySelector<HTMLElement>(`[data-param="${field.param}"]`) : document.getElementById(id);
+    place?.scrollIntoView({ block: field ? 'center' : 'start' });
+    if (field) place?.focus({ preventScroll: true });
+  }
 
   // The address bar follows the form, so the link can be copied from there too.
   $effect(() => {

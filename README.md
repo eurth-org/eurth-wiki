@@ -35,10 +35,12 @@ npm run images       # icons and the sharing image, after changing them
 - `src/wiki/infobox.ts`: from a country to its infobox, as wikitext and as the rows the preview draws. `src/wiki/page.ts`: the page skeleton and the IIWiki conventions (images, links, sandbox or live). `src/wiki/setup.ts`: the tutorial's steps after the page, for the Guide.
 - `src/wiki/profile.ts`: what a profile fills in and what Wiki writes back. Wiki owns the `identity` and `wiki` sections and leaves every other section as it found it.
 - `src/wiki/model.ts`: the state, how a link is read back safely, and the number handling. `src/wiki/examples.ts` and `teland.ts`: the example countries. `src/wiki/random.ts`: the Random button's invented countries. `src/wiki/markdown.ts`: the country as Markdown.
-- `src/wiki/art.ts`: the pictures Wiki draws itself, for the written pages and the sharing image: an infobox, and lines of wikitext.
-- `src/ui/Creator.svelte`: the tool itself, on the suite's layout. `src/ui/SectionNav.svelte`: the bar of links to the form's sections, Wiki's own until the suite has one. `src/assets/mark.svg`: Wiki's mark. `src/pages/`: the creator, the examples, the guide, the glossary and the 404 page.
-- `tests/wiki.test.ts`: this tool's own tests. `tests/shell.test.js`: the checks every Eurth tool runs.
-- `eurth.config.mjs`: the tool's name, address, title and pages. Build time only. `LAUNCH_AT`: the moment the door opened.
+- `src/wiki/art.ts`: the pictures Wiki draws itself, for the written pages and the sharing image: an infobox, lines of wikitext with their signs in colour, a whole country page with its parts numbered, and the small scenes the Guide explains. Diagrams of plain shapes only.
+- `src/wiki/glossary.ts`: the glossary's words, with their links to each other, to the Guide and to the creator. `src/wiki/guide.ts`: the Guide's sections, which those links point to. `src/wiki/starters.ts`: the Examples page's kinds of state. `src/wiki/icons.ts`: the icon of each part of the form and each section of a page.
+- `src/ui/Creator.svelte`: the tool itself, on the suite's layout. `src/ui/SectionNav.svelte`: the bar of links to the form's sections, Wiki's own until the suite has one. `src/assets/mark.svg`: Wiki's mark.
+- `src/pages/`: the creator, the examples, the guide, the glossary and the 404 page. `src/ui/pages/`: what moves on the written pages: the Guide's name box, its snippets and its checklist, the Glossary's search box and the copy buttons.
+- Links into the creator: `/#<section>` (`names`, `symbols`, `geography`, `demographics`, `politics`, `history`, `statistics`, `footnotes`, `page`) opens that section, `/#f-<parameter>` puts the cursor in that field, and `/#random` invents a country. A tool's state is in `?d=`, so the part after `#` is free for this.
+- `tests/wiki.test.ts`: the tool's own tests. `tests/pages.test.ts`: the written pages, and every link between the pages of the built site. `tests/shell.test.js`: the checks every Eurth tool runs.
 
 ## Deployment
 

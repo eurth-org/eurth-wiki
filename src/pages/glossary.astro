@@ -1,64 +1,230 @@
 ---
-// The glossary: GlossaryPage lays the terms out as cards, each with an id to link to, and gives
-// the whole set to search engines as a DefinedTermSet. The small pictures are drawn at build
-// time by Wiki's own code: the infobox as the creator previews it, and wikitext as it is typed.
-import type { GlossaryTerm } from '@eurth/style/build';
-import GlossaryPage from '@eurth/style/components/GlossaryPage.astro';
+// The glossary, built from the suite's parts (PageHead, the eu-terms cards, NextStep) and not
+// from GlossaryPage, because every word here does three things that layout has no room for:
+// it carries an icon, its definition links to other words the way a wiki does, and it points
+// to where it matters: the step of the guide that uses it and the creator's field for it.
+// The words are data (src/wiki/glossary.ts); the small pictures are drawn at build time.
+import { definedTermSet } from '@eurth/style/build';
+import Art from '@eurth/style/components/Art.astro';
+import Fa from '@eurth/style/components/Fa.astro';
+import NextStep from '@eurth/style/components/NextStep.astro';
+import Page from '@eurth/style/components/Page.astro';
+import PageHead from '@eurth/style/components/PageHead.astro';
+import { faArrowRight, faBookOpen, faPen } from '@fortawesome/free-solid-svg-icons';
 import { site } from '../../eurth.config.mjs';
 import mark from '../assets/mark.svg?raw';
-import { infoboxArt, pictureOf, wikitextArt } from '../wiki/art';
-import { SECTIONS, imageLink } from '../wiki/page';
+import TermFilter from '../ui/pages/TermFilter.svelte';
+import { buttonsArt, categoryArt, flagListArt, infoboxArt, linkListArt, pictureOf, rowArt, wikitextArt, wrap } from '../wiki/art';
+import { FIELD } from '../wiki/fields';
+import { GLOSSARY, TERMS, creatorLink, pieces, plainWords } from '../wiki/glossary';
+import { GUIDE_SECTIONS } from '../wiki/guide';
+import { preview } from '../wiki/infobox';
+import { GALLERY, SECTIONS, imageLink, lead } from '../wiki/page';
 import { teland } from '../wiki/teland';
 
-const terms: GlossaryTerm[] = [
-  { id: 'calling-code', term: 'Calling code', definition: 'The digits dialled to reach a country from abroad, written with a plus sign: +32.' },
-  { id: 'category', term: 'Category', definition: 'A list that a page files itself in, by a line at its very end. Readers browse categories, so drafts are kept out of them.', see: ['navbox', 'sandbox'] },
-  { id: 'common-name', term: 'Common name', definition: 'The short name people use day to day: "Teland", not "Republic of Teland". The page and the image files are named after it.', see: ['official-name'] },
-  { id: 'demonym', term: 'Demonym', definition: 'The word for the people of a place: Telandic for Teland, Belgian for Belgium.' },
-  { id: 'gdp', term: 'GDP (nominal)', definition: 'Everything a country produces in a year, valued at current prices, usually given in US dollars. Divided by the population it is GDP per head.' },
-  { id: 'infobox', term: 'Infobox', definition: 'The panel at the top right of a wiki page that gives the key facts at a glance. A country page uses the template "Infobox country".', see: ['template', 'parameter'] },
-  { id: 'internet-domain', term: 'Internet domain', definition: 'The ending of a country\'s web addresses, two letters after a dot: .be for Belgium.' },
-  { id: 'lead', term: 'Lead', definition: 'The opening of an article, above the first heading. Its first sentence says what the subject is; the rest sums up the page.', see: ['skeleton'] },
-  { id: 'navbox', term: 'Navbox', definition: 'A box of links at the foot of a page that ties related pages together, such as every nation of Eurth. It is added with a template.', see: ['template', 'category'] },
-  { id: 'official-name', term: 'Official name', definition: 'The full, formal name of a state, as its constitution writes it: "Republic of Teland". Wikis call it the conventional long name.', see: ['common-name'] },
-  { id: 'parameter', term: 'Parameter', definition: 'One named value handed to a template, written as a line that starts with a pipe: | capital = Selunna.', see: ['template', 'infobox'] },
-  { id: 'piped-link', term: 'Piped link', definition: 'A link that shows other words than the title of the page it leads to. The title comes first, then a pipe, then the words to show.', see: ['wikilink'] },
-  { id: 'reference', term: 'Reference', definition: 'A note that says where a fact comes from. References are collected at the foot of the page by the reflist template.', see: ['template'] },
-  { id: 'sandbox', term: 'Sandbox', definition: 'A page under your own user name for drafts and experiments. Nothing in it counts as published.', see: ['category', 'navbox'] },
-  { id: 'skeleton', term: 'Page skeleton', definition: 'A page with its headings in place and nothing under them yet. This tool adds a one-line prompt under each.', see: ['lead'] },
-  { id: 'template', term: 'Template', definition: 'A reusable piece of a wiki, called by its name in double curly brackets. The wiki swaps the call for the finished piece, such as an infobox.', see: ['parameter', 'infobox'] },
-  { id: 'thumbnail', term: 'Thumbnail', definition: 'A picture shown small, in a frame with a caption, by the word "thumb" in its link.', see: ['wikitext'] },
-  { id: 'wikilink', term: 'Wikilink', definition: 'A link to another page of the same wiki, made by putting its title in double square brackets.', see: ['piped-link'] },
-  { id: 'wikitext', term: 'Wikitext', definition: 'The markup a wiki page is written in: plain text with a few signs for headings, links, pictures and templates.', see: ['template', 'wikilink'] },
-];
+const title = 'Glossary of wiki terms';
+const description = 'The words you meet when writing a country page on a wiki, in a sentence each and with a picture: infobox, template, parameter, red link, sandbox, navbox and more.';
 
-const typed = (wikitext: string, shows: string) => pictureOf(wikitextArt(wikitext), `Wikitext: ${shows}`);
-const art = {
+const typed = (wikitext: string, shows: string, columns = 34) => pictureOf(wikitextArt(wikitext, columns), `Wikitext: ${shows}`);
+const row = (param: string) => {
+  const found = preview(teland).rows.find((r) => r.param === param);
+  const label = (found?.label ?? FIELD[param]?.label ?? param).split(' (')[0]!;
+  const value = found?.shown ?? teland[param] ?? '';
+  return pictureOf(rowArt(label, value), `A row of Teland's infobox: ${label}, ${value}.`);
+};
+const name = (param: string, label: string) => pictureOf(rowArt(label, teland[param] ?? ''), `${label}: ${teland[param] ?? ''}.`);
+
+const art: Record<string, ReturnType<typeof pictureOf>> = {
   infobox: pictureOf(infoboxArt(teland, 4), 'The infobox of the Republic of Teland: its name, a flag, then rows for the capital, the demonym, the government and the legislature.'),
+  notice: typed('{{Under construction}}', 'the under construction notice, a template called by its name.'),
+  lead: typed(wrap(lead(teland).split('\n')[0]!.split(' ').slice(0, 14).join(' ') + ' …', 32), 'the first sentence of the opening, with the name Teland between three apostrophes on each side, which makes it bold.'),
+  skeleton: typed(SECTIONS.slice(0, 3).map((section) => `== ${section.title} ==\n(WIP. …)`).join('\n'), `three headings, ${SECTIONS.slice(0, 3).map((s) => s.title).join(', ')}, each with a prompt under it to replace.`),
+  gallery: typed(GALLERY.split('\n').slice(0, 3).concat('</gallery>').join('\n'), 'gallery tags with one line for each picture: a file name, a pipe and a caption.'),
+  thumbnail: typed(imageLink('Selunna harbour.jpg', 'The harbour.').replace(/\|/g, '\n  |'), 'a picture link with a width, the word thumb, a side and a caption.'),
+  reference: typed('<ref>Census of 2026.</ref>\n\n{{reflist}}', 'a reference between ref tags, and the reflist template that gathers them.'),
+  navbox: typed('{{Template:Eurth topics}}', 'the Eurth topics navbox, called as a template.'),
+  category: pictureOf(categoryArt('Teland', ['Teland', 'Selunna', 'History of Teland', 'Telandic language']), 'The category page of Teland, with four pages and two pictures filed in it.'),
+  wikitext: typed("'''Teland''' is a [[republic]].\n== History ==", 'a sentence with a bold name and a link, and a heading under it.'),
   template: typed('{{Infobox country\n| common_name = Teland\n| capital     = [[Selunna]]\n}}', 'the infobox template, called by its name in double curly brackets, with two parameters inside.'),
   parameter: typed('| capital = [[Selunna]]', 'a pipe, the name "capital", an equals sign and the value, a link to Selunna.'),
   wikilink: typed('[[Selunna]]', 'Selunna in double square brackets.'),
   'piped-link': typed('[[Selunna|the capital]]', 'the page title Selunna, a pipe, then the words to show, "the capital".'),
-  category: typed('[[Category:Teland]]', 'a category line, Category:Teland in double square brackets.'),
-  navbox: typed('{{Template:Eurth topics}}', 'the Eurth topics navbox, called as a template.'),
-  reference: typed('<ref>Census of 2026.</ref>\n\n{{reflist}}', 'a reference between ref tags, and the reflist template that collects them.'),
-  thumbnail: typed(imageLink('Selunna harbour.jpg', 'The harbour.').replace(/\|/g, '\n  |'), 'a picture link with the word thumb, a side, a width and a caption.'),
-  skeleton: typed(SECTIONS.slice(0, 2).map((section) => `== ${section.title} ==\n${section.prompt}`).join('\n\n'), `two headings, ${SECTIONS[0]?.title} and ${SECTIONS[1]?.title}, each with a prompt under it to replace.`),
+  'red-link': pictureOf(infoboxArt(teland, 0, '', { redlink: true }), 'The top of an infobox whose flag is not uploaded yet: a red link that reads "Flag of Teland.png".'),
+  heading: typed('== History ==\n=== Early history ===', 'a heading between two equals signs on each side, and one inside it between three.'),
+  sandbox: typed('User:YourName/sandbox', 'the address of a sandbox: the word User, your name, a slash and the word sandbox.', 26),
+  'show-preview': pictureOf(buttonsArt(['Save changes', 'Show preview', 'Show changes'], 'Show preview'), 'The three buttons under the editing box: Save changes, Show preview and Show changes, with Show preview marked as the one to press.'),
+  'what-links-here': pictureOf(
+    linkListArt('Pages that link to "Teland"', ['Selunna', 'List of countries (Eurth)', 'History of Teland']),
+    'The "What links here" page for Teland: a list of three pages that link to it, Selunna, List of countries (Eurth) and History of Teland.',
+  ),
+  upload: typed('[[File:Flag of Teland.png]]', 'a link to the file Flag of Teland.png.'),
+  'flag-shortcut': pictureOf(flagListArt([{ name: 'Teland', look: 'bands' }]), 'A miniature flag of Teland with the name Teland beside it as a link.'),
+  lists: pictureOf(
+    flagListArt([{ name: 'Calderwyn', look: 'cross' }, { name: 'Teland', look: 'bands' }, { name: 'Vantmoor', look: 'canton' }], 'Teland'),
+    'A list of three countries in alphabetical order, each with a miniature flag: Calderwyn, Teland and Vantmoor.',
+  ),
+  'common-name': name('common_name', 'Common name'),
+  'official-name': name('conventional_long_name', 'Official name'),
+  demonym: row('demonym'),
+  'head-of-state': pictureOf(rowArt(teland.leader_title1 ?? 'President', teland.leader_name1 ?? ''), `A row of Teland's infobox: ${teland.leader_title1}, ${teland.leader_name1}.`),
+  legislature: row('legislature'),
+  gdp: pictureOf(rowArt('GDP (nominal)', teland.GDP_nominal ?? ''), `A row of Teland's infobox: GDP (nominal), ${teland.GDP_nominal}.`),
+  'utc-offset': pictureOf(rowArt('Time zone', `UTC${teland.utc_offset ?? ''}`), `A row of Teland's infobox: Time zone, UTC${teland.utc_offset}.`),
+  'calling-code': pictureOf(rowArt('Calling code', teland.calling_code ?? ''), `A row of Teland's infobox: Calling code, ${teland.calling_code}.`),
+  'internet-domain': pictureOf(rowArt('Internet TLD', teland.cctld ?? ''), `A row of Teland's infobox: Internet TLD, ${teland.cctld}.`),
 };
+
+const named = new Map(TERMS.map((t) => [t.id, t.term]));
+const section = new Map<string, string>(GUIDE_SECTIONS.map((s) => [s.id, s.label.replace(/^\d+\.\s*/, '')]));
+const jsonld = [definedTermSet(site, { name: title, path: '/glossary/', terms: TERMS.map((t) => ({ id: t.id, term: t.term, definition: plainWords(t.definition) })) })];
 ---
 
-<GlossaryPage
-  site={site}
-  title="Glossary of wiki terms"
-  description="The words you meet when writing a country page on a wiki, in a sentence each: infobox, template, parameter, sandbox, navbox, category and more."
-  terms={terms}
-  art={art}
-  next={{ label: 'Open the creator' }}
->
+<Page site={site} title={title} description={description} crumbs={[{ name: 'Glossary', path: '/glossary/' }]} jsonld={jsonld}>
   <!-- Wiki's own mark in front of its name: a wiki page whose infobox carries the Eurth yurt. -->
   <Fragment slot="mark" set:html={mark} />
-  <Fragment slot="lead">
-    The words this tool and the wiki use, in a sentence each. See the <a href="/guide/">guide</a> for how they fit together, or go straight to the
-    <a href="/">creator</a>.
-  </Fragment>
-</GlossaryPage>
+  <PageHead site={site} kicker="Glossary" title={title}>
+    <Fragment slot="lead">
+      The words the wiki uses, in a sentence each, with a picture of what they look like. Every word says where it matters: the step of the
+      <a href="/guide/">guide</a> that uses it, and where the <a href="/">creator</a> asks for it.
+    </Fragment>
+  </PageHead>
+
+  <div class="top">
+    <TermFilter client:load total={TERMS.length} />
+    <nav aria-label="Groups of words">
+      <ul class="groups">
+        {
+          GLOSSARY.map((group) => (
+            <li>
+              <a class="eu-btn" href={`#${group.id}`}>
+                <Fa icon={group.icon} /> {group.title} <span class="eu-count">{group.terms.length}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+
+  {
+    GLOSSARY.map((group) => (
+      <section class="eu-termgroup group" id={group.id} aria-labelledby={`${group.id}-title`} data-termgroup>
+        <h2 id={`${group.id}-title`}>
+          <Fa icon={group.icon} /> {group.title}
+        </h2>
+        <p class="eu-muted">{group.intro}</p>
+        <dl class="eu-terms">
+          {group.terms.map((t) => (
+            <div class="eu-term" id={t.id} data-words={`${t.term} ${(t.also ?? []).join(' ')} ${plainWords(t.definition)}`.toLowerCase()}>
+              <dt>
+                <Fa icon={t.icon} /> {t.term}
+              </dt>
+              <dd>
+                {art[t.id] && (
+                  <div class="eu-term-art">
+                    <Art art={art[t.id]!} />
+                  </div>
+                )}
+                {t.also && <span class="eu-term-also">Also: {t.also.join(', ')}.</span>}
+                <span>{pieces(t.definition).map((piece) => (piece.to ? <a href={`#${piece.to}`}>{piece.text}</a> : piece.text))}</span>
+                {t.see && (
+                  <span class="eu-term-also">
+                    See also {t.see.map((id, at) => <>{at > 0 && ', '}<a href={`#${id}`}>{named.get(id)}</a></>)}.
+                  </span>
+                )}
+                {(t.guide || t.creator) && (
+                  <span class="where">
+                    {t.guide && (
+                      <a href={`/guide/#${t.guide}`}>
+                        <Fa icon={faBookOpen} /> In the guide: {section.get(t.guide)}
+                      </a>
+                    )}
+                    {t.creator && (
+                      <a href={creatorLink(t.creator)}>
+                        <Fa icon={faPen} /> {t.creator.startsWith('#') ? 'Set it in the creator' : 'Fill it in'} <Fa icon={faArrowRight} />
+                      </a>
+                    )}
+                  </span>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    ))
+  }
+
+  <NextStep site={site} next={{ label: 'Open the creator' }}>
+    Words are easier with a page in front of you. Open the creator, press Random, and watch which line of wikitext each field becomes. Or follow the
+    <a href="/guide/">guide</a> from the first step.
+  </NextStep>
+</Page>
+
+<style>
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-8);
+  }
+
+  .groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .group {
+    scroll-margin-top: var(--space-4);
+  }
+
+  .group h2,
+  .eu-term dt {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .group h2 :global(.eu-icon),
+  .eu-term dt :global(.eu-icon) {
+    flex: none;
+    color: var(--accent-text);
+  }
+
+  .group > p {
+    margin: var(--space-1) 0 var(--space-4);
+  }
+
+  .eu-term {
+    scroll-margin-top: var(--space-4);
+  }
+
+  .where {
+    display: flex;
+    flex-direction: column;
+    margin-top: auto;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--line);
+    font: var(--type-body-sm);
+  }
+
+  .where a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--size-target);
+  }
+
+  .eu-term dd {
+    flex: 1;
+  }
+
+  [hidden] {
+    display: none;
+  }
+</style>
